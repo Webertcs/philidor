@@ -16,14 +16,16 @@
   <section id="vLista">
     <header style="margin-bottom:12px">
       <div>
-        <h1>Armadilhas</h1>
-        <div class="sub" id="resumoLista">Aprenda armadilhas clássicas jogando os lances.</div>
+        <h1>Armadilhas e linhas</h1>
+        <div class="sub" id="resumoLista">Aprenda armadilhas clássicas e as linhas da Francesa jogando os lances.</div>
       </div>
     </header>
     <div class="abas" id="filtros" style="margin-bottom:12px">
       <a href="#" data-f="todas" class="ativa">Todas</a>
-      <a href="#" data-f="brancas">De brancas</a>
-      <a href="#" data-f="pretas">De pretas</a>
+      <a href="#" data-f="armadilha">Armadilhas</a>
+      <a href="#" data-f="francesa">Francesa</a>
+      <a href="#" data-f="brancas">Brancas</a>
+      <a href="#" data-f="pretas">Pretas</a>
     </div>
     <div class="lista" id="lista"><div class="card">Carregando...</div></div>
   </section>
@@ -76,12 +78,14 @@ async function carregarLista() {
   const porId = Object.fromEntries((Array.isArray(prog) ? prog : []).map(p => [p.id, p]));
   LISTA = TODAS.map(a => ({ ...a, tentativas: +(porId[a.id] || {}).tentativas || 0, sem_erro: +(porId[a.id] || {}).sem_erro || 0 }));
   const dominadas = LISTA.filter(a => a.sem_erro > 0).length;
-  $('resumoLista').textContent = `${LISTA.length} armadilhas · ${dominadas} dominadas`;
+  const nArm = LISTA.filter(a => a.tipo !== 'linha').length;
+  $('resumoLista').textContent = `${nArm} armadilhas · ${LISTA.length - nArm} linhas · ${dominadas} dominadas`;
   mostrarLista();
 }
 
 function mostrarLista() {
-  const itens = LISTA.filter(a => filtro === 'todas' || a.lado === filtro);
+  const itens = LISTA.filter(a => filtro === 'todas' || a.lado === filtro || a.tipo === filtro
+    || (filtro === 'francesa' && a.abertura.includes('Francesa')));
   $('lista').innerHTML = '';
   for (const a of itens) {
     const b = document.createElement('button');
@@ -91,7 +95,7 @@ function mostrarLista() {
     b.innerHTML = `<div>
         <div class="nome">${a.nome}</div>
         <div class="sub">${a.abertura}</div>
-        <div class="tags" style="margin:6px 0 0"><span class="tag">de ${a.lado}</span><span class="tag">${a.nivel}</span>${status}</div>
+        <div class="tags" style="margin:6px 0 0">${a.tipo === 'linha' ? '<span class="tag ok">linha</span>' : ''}<span class="tag">de ${a.lado}</span><span class="tag">${a.nivel}</span>${status}</div>
       </div>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--suave)"><path d="M9 5l7 7-7 7"></path></svg>`;
     b.onclick = () => { location.hash = a.id; };
@@ -118,7 +122,7 @@ async function abrir(id) {
   $('dAbertura').textContent = `${A.abertura} · você joga de ${A.lado}`;
   $('dTexto').innerHTML = A.resumo;
   reiniciar();
-  $('msg').innerHTML = 'Escolha <b>Assistir</b> para ver a armadilha ou <b>Praticar</b> para jogar os seus lances.';
+  $('msg').innerHTML = `Escolha <b>Assistir</b> para ver a ${A.tipo === 'linha' ? 'linha' : 'armadilha'} ou <b>Praticar</b> para jogar os seus lances.`;
 }
 
 function reiniciar() {
@@ -165,7 +169,8 @@ function avancar() {
   if (i >= A.passos.length) return terminar();
   if (meuTurno()) {
     $('btnMostrar').hidden = false;
-    if (i !== A.erro_indice + 1) $('msg').innerHTML = 'Sua vez: jogue o próximo lance da armadilha.';
+    if (A.erro_indice < 0 || i !== A.erro_indice + 1)
+      $('msg').innerHTML = `Sua vez: jogue o próximo lance da ${A.tipo === 'linha' ? 'linha' : 'armadilha'}.`;
     desenhar(); listaLances();
     return;
   }
@@ -190,7 +195,8 @@ function clicar(sq) {
   }
   if (!selecionada) return;
   const destinos = (passo.legais && passo.legais[selecionada]) || [];
-  if (passo.legais && !destinos.includes(sq)) { selecionada = null; desenhar(); return; }
+  const temLegais = passo.legais && Object.keys(passo.legais).length;
+  if (temLegais && !destinos.includes(sq)) { selecionada = null; desenhar(); return; }
   if (selecionada + sq === passo.uci.slice(0, 4)) {
     jogar(passo);
     avancar();
@@ -208,7 +214,7 @@ async function terminar() {
   $('btnMostrar').hidden = true;
   som('vitoria');
   const perfeito = modo === 'praticar' && erros === 0;
-  $('msg').innerHTML = `<b class="bom">${perfeito ? 'Perfeito, sem erros!' : 'Armadilha completa!'}</b>
+  $('msg').innerHTML = `<b class="bom">${perfeito ? 'Perfeito, sem erros!' : (A.tipo === 'linha' ? 'Linha completa!' : 'Armadilha completa!')}</b>
     <div style="font-weight:500;margin-top:4px">${A.final_texto}</div>`;
   if (modo === 'praticar') {
     try {

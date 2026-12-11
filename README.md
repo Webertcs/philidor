@@ -10,7 +10,21 @@ O Philidor puxa suas partidas do **Chess.com**, analisa com o **Stockfish** e mo
 - [x] **2. Análise**: Stockfish lance a lance (precisão, erros por fase, relógio, tilt, horário)
 - [x] **3. Banco de dados**: salvar tudo no Neon (projeto `philidor`)
 - [x] **4. Telas (versão local)**: Início, Treino, Armadilhas, Erros e Aberturas · falta: Partida analisada e Treino de abertura
-- [ ] **5. Puzzles e treino de abertura** com repetição espaçada
+- [x] **5. Puzzles** com repetição espaçada, **armadilhas** e **linhas da Defesa Francesa**
+- [x] **6. Publicação** no Netlify (app no celular) e **atualização automática** pelo GitHub Actions
+
+## Publicação no Netlify
+
+O `netlify.toml` já está pronto: o site é a pasta `web/` e a API fica em `netlify/functions/api.mjs`.
+No Netlify, importe o repositório do GitHub e configure a variável `DATABASE_URL` (a mesma do `.env`).
+Opcional: `PHILIDOR_CHAVE` com uma senha; o app pede essa senha uma vez em cada aparelho.
+Cada `git push` publica uma versão nova sozinho.
+
+## Atualização automática
+
+O arquivo `.github/workflows/atualizar.yml` roda duas vezes por dia (06:17 e 20:17, horário de Brasília):
+baixa as partidas, analisa só as novas e salva no Neon. Precisa do segredo `DATABASE_URL` em
+GitHub > Settings > Secrets and variables > Actions. Para rodar na hora: aba Actions > "Atualizar partidas" > Run workflow.
 
 ## Como rodar
 
