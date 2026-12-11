@@ -1,0 +1,163 @@
+"""
+Philidor - Treino no navegador (versão local)
+
+Sobe um servidorzinho no seu PC que mostra os puzzles feitos dos seus
+próprios erros, lendo e gravando no banco Neon.
+
+Como rodar (na pasta do projeto):  py web/servidor.py
+Ele abre sozinho o navegador em http://localhost:8000
+Para parar: Ctrl+C no terminal.
+"""
+
+import json
+import sys
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:
+    print("Falta a biblioteca do banco. Rode:  py -m pip install -r requirements.txt")
+    sys.exit(1)
+
+RAIZ = Path(__file__).resolve().parent.parent
+PAGINA = Path(__file__).resolve().parent / "index.html"
+PORTA = 8000
+HOJE = "(now() AT TIME ZONE 'America/Sao_Paulo')::date"
+
+
+def ler_env():
+    env = RAIZ / ".env"
+    if env.exists():
+        for linha in env.read_text(encoding="utf-8").splitlines():
+            if linha.strip().startswith("DATABASE_URL="):
+                return linha.split("=", 1)[1].strip().strip('"').strip("'")
+    print("Não achei DATABASE_URL no arquivo .env da pasta do projeto.")
+    sys.exit(1)
+
+
+DATABASE_URL = ler_env()
+
+
+def consultar(sql, params=(), um=False, escrever=False):
+    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as con, con.cursor() as cur:
+        cur.execute(sql, params)
+        if escrever and cur.description is None:
+            return None
+        return cur.fetchone() if um else cur.fetchall()
+
+
+def proximo_puzzle():
+    return consultar(f"""
+        SELECT e.id, e.fen, e.tipo, e.lance_jogado, e.melhor_lance, e.melhor_uci, e.cor,
+               e.fase, e.lance_n, e.perda, e.relogio,
+               p.url, p.data, p.adversario, p.rating_adversario, p.abertura_familia,
+               t.tentativas, t.acertos
+        FROM treino t
+        JOIN erros e ON e.id = t.erro_id
+        JOIN partidas p ON p.url = e.partida_url
+        WHERE t.proxima_revisao <= {HOJE}
+          AND (t.ultima_tentativa IS NULL
+               OR (t.ultima_tentativa AT TIME ZONE 'America/Sao_Paulo')::date < {HOJE})
+          AND e.melhor_uci IS NOT NULL
+        ORDER BY (e.fase = 'meio-jogo') DESC, (e.tipo = 'erro grave') DESC, random()
+        LIMIT 1
+    """, um=True)
+
+
+def registrar(erro_id, acertou, usou_dica):
+    atual = consultar("SELECT intervalo_dias FROM treino WHERE erro_id = %s", (erro_id,), um=True)
+    if not atual:
+        return
+    intervalo = atual["intervalo_dias"]
+    # Repetição espaçada: acertou -> volta em 3, 6, 12... dias; errou -> volta amanhã
+    novo = (3 if intervalo == 0 else intervalo * 2) if acertou else 1
+    consultar(f"""
+        UPDATE treino SET tentativas = tentativas + 1,
+                          acertos = acertos + %s,
+                          intervalo_dias = %s,
+                          proxima_revisao = {HOJE} + %s,
+                          ultima_tentativa = now()
+        WHERE erro_id = %s
+    """, (int(acertou), novo, novo, erro_id), escrever=True)
+    consultar("INSERT INTO tentativas (erro_id, acertou, usou_dica) VALUES (%s, %s, %s)",
+              (erro_id, acertou, usou_dica), escrever=True)
+    return novo
+
+
+def resumo():
+    return consultar(f"""
+        SELECT
+          (SELECT count(*) FROM tentativas
+            WHERE (quando AT TIME ZONE 'America/Sao_Paulo')::date = {HOJE}) AS feitos_hoje,
+          (SELECT count(*) FROM tentativas
+            WHERE (quando AT TIME ZONE 'America/Sao_Paulo')::date = {HOJE} AND acertou) AS acertos_hoje,
+          (SELECT count(*) FROM treino
+            WHERE proxima_revisao <= {HOJE}
+              AND (ultima_tentativa IS NULL
+                   OR (ultima_tentativa AT TIME ZONE 'America/Sao_Paulo')::date < {HOJE})) AS faltam_hoje,
+          (SELECT count(*) FROM treino) AS total
+    """, um=True)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _json(self, dados, status=200):
+        corpo = json.dumps(dados, ensure_ascii=False, default=str).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(corpo)))
+        self.end_headers()
+        self.wfile.write(corpo)
+
+    def do_GET(self):
+        try:
+            if self.path in ("/", "/index.html"):
+                corpo = PAGINA.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(corpo)))
+                self.end_headers()
+                self.wfile.write(corpo)
+            elif self.path == "/api/proximo":
+                self._json({"puzzle": proximo_puzzle(), "resumo": resumo()})
+            elif self.path == "/api/resumo":
+                self._json(resumo())
+            else:
+                self._json({"erro": "não encontrado"}, 404)
+        except Exception as e:
+            print("Erro:", e)
+            self._json({"erro": str(e)}, 500)
+
+    def do_POST(self):
+        try:
+            if self.path == "/api/resposta":
+                tamanho = int(self.headers.get("Content-Length", 0))
+                dados = json.loads(self.rfile.read(tamanho) or b"{}")
+                dias = registrar(int(dados["erro_id"]), bool(dados["acertou"]),
+                                 bool(dados.get("usou_dica")))
+                self._json({"volta_em_dias": dias, "resumo": resumo()})
+            else:
+                self._json({"erro": "não encontrado"}, 404)
+        except Exception as e:
+            print("Erro:", e)
+            self._json({"erro": str(e)}, 500)
+
+    def log_message(self, *args):
+        pass  # sem poluir o terminal
+
+
+if __name__ == "__main__":
+    endereco = f"http://localhost:{PORTA}"
+    try:
+        servidor = ThreadingHTTPServer(("127.0.0.1", PORTA), Handler)
+    except OSError:
+        print(f"A porta {PORTA} já está em uso. Feche o outro servidor (ou o terminal antigo) e tente de novo.")
+        sys.exit(1)
+    print(f"Philidor rodando em {endereco}  (Ctrl+C para parar)")
+    webbrowser.open(endereco)
+    try:
+        servidor.serve_forever()
+    except KeyboardInterrupt:
+        print("\nAté a próxima!")

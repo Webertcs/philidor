@@ -51,6 +51,7 @@ def familia(nome):
     """'French Defense Exchange Variation 3...exd5' -> 'French Defense'"""
     if not nome:
         return None
+    nome = nome.replace("Giuoco Piano Game", "Italian Game").replace("Giuoco Piano", "Italian Game")
     m = re.match(r"^(.*?\b(?:Defense|Opening|Game|Gambit|Countergambit|Attack|System))\b", nome)
     if m:
         return m.group(1)
@@ -81,7 +82,10 @@ def main():
     novos_puzzles = 0
 
     with psycopg.connect(url_banco) as con, con.cursor() as cur:
-        for a in analises:
+        print(f"Enviando {len(analises)} partidas para o banco...")
+        for i, a in enumerate(analises, 1):
+            if i % 25 == 0 or i == len(analises):
+                print(f"  {i}/{len(analises)}")
             p = brutas.get(a["url"], {})
             lances = a.get("lances", [])
             cont = lambda t: sum(1 for l in lances if l.get("tipo") == t)
@@ -127,7 +131,7 @@ def main():
 
         cur.execute("SELECT count(*), round(avg(precisao), 1), min(data)::date, max(data)::date FROM partidas")
         total, prec, de, ate = cur.fetchone()
-        cur.execute("SELECT count(*) FROM treino WHERE proxima_revisao <= CURRENT_DATE")
+        cur.execute("SELECT count(*) FROM treino WHERE proxima_revisao <= (now() AT TIME ZONE 'America/Sao_Paulo')::date")
         para_hoje = cur.fetchone()[0]
         cur.execute("""
             SELECT abertura_familia, cor, count(*),

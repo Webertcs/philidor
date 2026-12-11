@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Philidor · Treino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+  :root {
+    --fundo: #121418; --card: #1E2127; --borda: #2C3038; --texto: #F2F3F5; --suave: #A4AAB5;
+    --verde: #5BC489; --vermelho: #F07A6A; --dourado: #E8B84A;
+    --clara: #EBD9B4; --escura: #B07D52;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto); font-family: Inter, system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; display: flex; flex-direction: column; gap: 14px; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  h1 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 26px; }
+  .sub { font-size: 13px; color: var(--suave); }
+  .placar { font-size: 12px; white-space: nowrap; color: var(--dourado); font-weight: 600; text-align: right; }
+  .barra { height: 6px; border-radius: 3px; background: var(--borda); overflow: hidden; }
+  .barra div { height: 100%; background: var(--verde); width: 0; transition: width .3s; }
+  .card { background: var(--card); border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.5; }
+  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 10px; background: var(--borda); color: var(--suave); }
+  .tag.grave { background: #3A2622; color: var(--vermelho); }
+  b.ruim { color: var(--vermelho); }
+  b.bom { color: var(--verde); }
+  #tabuleiro { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; aspect-ratio: 1; border-radius: 6px; overflow: hidden; user-select: none; }
+  .casa { border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+          font-size: clamp(28px, 9.5vw, 54px); line-height: 1; cursor: pointer; position: relative; font-family: 'Segoe UI Symbol', 'DejaVu Sans', serif; }
+  .casa.clara { background: var(--clara); } .casa.escura { background: var(--escura); }
+  .casa.sel { box-shadow: inset 0 0 0 4px var(--dourado); }
+  .casa.dica { box-shadow: inset 0 0 0 4px #4A90E2; }
+  .casa.certo { background: #8FD19E !important; }
+  .casa.errado { background: #E89A8E !important; }
+  .casa.ultimo { background: #E9CF7A !important; }
+  .branca { color: #fff; text-shadow: 0 0 2px #000, 0 1px 2px #000; }
+  .preta { color: #1A1A1A; }
+  .coord { position: absolute; font-size: 10px; font-family: Inter, sans-serif; font-weight: 600; opacity: .7; }
+  .coord.f { right: 3px; bottom: 1px; } .coord.r { left: 3px; top: 1px; }
+  .botoes { display: flex; gap: 10px; }
+  button.acao { flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid var(--borda); background: var(--card); color: var(--texto); font: 600 15px Inter, sans-serif; cursor: pointer; }
+  button.acao:disabled { opacity: .4; cursor: default; }
+  button.principal { background: var(--verde); border-color: var(--verde); color: #0E1A13; }
+  #msg { min-height: 24px; font-size: 15px; font-weight: 600; text-align: center; }
+  a { color: var(--verde); }
+  .fim { text-align: center; padding: 40px 10px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Treino</h1>
+      <div class="sub">Philidor · puzzles dos seus próprios erros</div>
+    </div>
+    <div class="placar" id="placar">carregando...</div>
+  </header>
+  <div class="barra" aria-hidden="true"><div id="progresso"></div></div>
+
+  <section id="area">
+    <div class="card" id="contexto">Buscando seu próximo puzzle...</div>
+  </section>
+
+  <div id="tabuleiro" role="grid" aria-label="Tabuleiro"></div>
+  <div id="msg" aria-live="polite"></div>
+
+  <div class="botoes">
+    <button class="acao" id="btnDica">Dica</button>
+    <button class="acao" id="btnSolucao">Ver solução</button>
+    <button class="acao principal" id="btnProximo" hidden>Próximo</button>
+  </div>
+  <div class="sub" style="text-align:center">Errou? Ele volta amanhã. Acertou de primeira? Volta em alguns dias pra fixar.</div>
+</main>
+
+<script>
+const GLIFO = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const FILES = 'abcdefgh';
+let P = null;          // puzzle atual
+let pos = [];          // pos[linha][coluna], linha 0 = 8ª fileira
+let vez = 'w';
+let selecionada = null;
+let errouAlguma = false, usouDica = false, resolvido = false;
+
+const $ = (id) => document.getElementById(id);
+
+function lerFEN(fen) {
+  const [linhas, turno] = fen.split(' ');
+  pos = linhas.split('/').map(l => {
+    const linha = [];
+    for (const c of l) {
+      if (/\d/.test(c)) for (let i = 0; i < +c; i++) linha.push(null);
+      else linha.push(c);
+    }
+    return linha;
+  });
+  vez = turno;
+}
+
+const nome = (l, c) => FILES[c] + (8 - l);
+const coords = (sq) => [8 - +sq[1], FILES.indexOf(sq[0])];
+const ehMinha = (peca) => peca && ((vez === 'w') === (peca === peca.toUpperCase()));
+
+function aplicar(uci) {
+  const [l1, c1] = coords(uci.slice(0, 2)), [l2, c2] = coords(uci.slice(2, 4));
+  let peca = pos[l1][c1];
+  const tipo = peca.toLowerCase();
+  // en passant: peão anda na diagonal para casa vazia
+  if (tipo === 'p' && c1 !== c2 && !pos[l2][c2]) pos[l1][c2] = null;
+  // roque: rei anda duas casas
+  if (tipo === 'k' && Math.abs(c2 - c1) === 2) {
+    const [cTorre, cDest] = c2 > c1 ? [7, 5] : [0, 3];
+    pos[l1][cDest] = pos[l1][cTorre]; pos[l1][cTorre] = null;
+  }
+  // promoção
+  if (tipo === 'p' && (l2 === 0 || l2 === 7)) {
+    const prom = uci[4] || 'q';
+    peca = peca === peca.toUpperCase() ? prom.toUpperCase() : prom;
+  }
+  pos[l2][c2] = peca; pos[l1][c1] = null;
+}
+
+function desenhar(marcas = {}) {
+  const tab = $('tabuleiro');
+  tab.innerHTML = '';
+  const pretas = P && P.cor === 'pretas';
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j < 8; j++) {
+      const l = pretas ? 7 - i : i, c = pretas ? 7 - j : j;
+      const sq = nome(l, c);
+      const peca = pos[l][c];
+      const b = document.createElement('button');
+      b.className = 'casa ' + ((l + c) % 2 ? 'escura' : 'clara');
+      if (marcas[sq]) b.classList.add(marcas[sq]);
+      if (selecionada === sq) b.classList.add('sel');
+      b.setAttribute('aria-label', sq + (peca ? ' ' + peca : ''));
+      if (peca) {
+        const s = document.createElement('span');
+        s.textContent = GLIFO[peca.toLowerCase()];
+        s.className = peca === peca.toUpperCase() ? 'branca' : 'preta';
+        b.appendChild(s);
+      }
+      if (i === 7) { const f = document.createElement('span'); f.className = 'coord f'; f.textContent = FILES[c]; b.appendChild(f); }
+      if (j === 0) { const r = document.createElement('span'); r.className = 'coord r'; r.textContent = 8 - l; b.appendChild(r); }
+      b.onclick = () => clicar(sq);
+      tab.appendChild(b);
+    }
+  }
+}
+
+function clicar(sq) {
+  if (!P || resolvido) return;
+  const [l, c] = coords(sq);
+  if (ehMinha(pos[l][c])) { selecionada = sq; desenhar(marcasDica()); return; }
+  if (!selecionada) return;
+  const tentativa = selecionada + sq;
+  const certo = P.melhor_uci.slice(0, 4);
+  selecionada = null;
+  if (tentativa === certo) {
+    aplicar(P.melhor_uci);
+    resolvido = true;
+    desenhar({ [certo.slice(0, 2)]: 'certo', [certo.slice(2, 4)]: 'certo' });
+    $('msg').innerHTML = errouAlguma || usouDica
+      ? `<b class="bom">Isso! ${P.melhor_lance}</b> era o lance.`
+      : `<b class="bom">Acertou de primeira! ${P.melhor_lance}</b>`;
+    finalizar(!errouAlguma && !usouDica);
+  } else {
+    errouAlguma = true;
+    desenhar({ [sq]: 'errado', ...marcasDica() });
+    $('msg').innerHTML = `<b class="ruim">Não é esse.</b> Tente de novo ou veja a solução.`;
+  }
+}
+
+function marcasDica() {
+  return usouDica && P ? { [P.melhor_uci.slice(0, 2)]: 'dica' } : {};
+}
+
+async function finalizar(acertou) {
+  $('btnDica').disabled = true; $('btnSolucao').disabled = true;
+  $('btnProximo').hidden = false;
+  try {
+    const r = await fetch('/api/resposta', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ erro_id: P.id, acertou, usou_dica: usouDica })
+    }).then(r => r.json());
+    if (r.volta_em_dias) $('msg').innerHTML += `<div class="sub">Volta em ${r.volta_em_dias} dia${r.volta_em_dias > 1 ? 's' : ''}.</div>`;
+    if (r.resumo) atualizarPlacar(r.resumo);
+  } catch (e) {
+    $('msg').innerHTML += '<div class="sub">Não consegui salvar o resultado (o servidor está rodando?).</div>';
+  }
+}
+
+function atualizarPlacar(r) {
+  const feitos = +r.feitos_hoje, ac = +r.acertos_hoje, faltam = +r.faltam_hoje;
+  const pct = feitos ? Math.round(100 * ac / feitos) : 0;
+  $('placar').innerHTML = `Hoje: ${feitos} ${feitos === 1 ? 'feito' : 'feitos'} · ${pct}% de acerto<br><span class="sub">faltam ${faltam} para hoje</span>`;
+  const meta = 10;
+  $('progresso').style.width = Math.min(100, 100 * feitos / meta) + '%';
+}
+
+function dataBR(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+async function carregar() {
+  $('msg').textContent = ''; selecionada = null;
+  errouAlguma = false; usouDica = false; resolvido = false;
+  $('btnDica').disabled = false; $('btnSolucao').disabled = false; $('btnProximo').hidden = true;
+  let dados;
+  try {
+    dados = await fetch('/api/proximo').then(r => r.json());
+  } catch (e) {
+    $('contexto').textContent = 'Não consegui falar com o servidor. Ele está rodando no terminal (py web/servidor.py)?';
+    return;
+  }
+  if (dados.erro) { $('contexto').textContent = 'Erro: ' + dados.erro; return; }
+  atualizarPlacar(dados.resumo);
+  P = dados.puzzle;
+  if (!P) {
+    $('area').innerHTML = `<div class="card fim"><h2>Treino de hoje concluído! ♞</h2>
+      <p class="sub">Os puzzles que você errou voltam amanhã. Jogue umas partidas e rode a atualização para ganhar puzzles novos.</p></div>`;
+    $('tabuleiro').innerHTML = ''; $('btnDica').disabled = true; $('btnSolucao').disabled = true;
+    return;
+  }
+  lerFEN(P.fen);
+  const lado = P.cor === 'pretas' ? 'pretas' : 'brancas';
+  const perda = Math.round(+P.perda);
+  const rel = P.relogio != null ? ` com ${Math.round(+P.relogio)}s no relógio` : '';
+  const adv = P.adversario ? ` contra ${P.adversario}${P.rating_adversario ? ' (' + P.rating_adversario + ')' : ''}` : '';
+  $('contexto').innerHTML = `
+    <div class="tags">
+      <span class="tag ${P.tipo === 'erro grave' ? 'grave' : ''}">${P.tipo}</span>
+      <span class="tag">${P.fase}</span>
+      ${P.abertura_familia ? `<span class="tag">${P.abertura_familia}</span>` : ''}
+    </div>
+    Partida de ${dataBR(P.data)}${adv}. No lance ${P.lance_n}, ${rel ? rel.trim() + ',' : ''} você jogou
+    <b class="ruim">${P.lance_jogado}</b> e perdeu ${perda}% de chance de vitória.
+    <b>Você joga de ${lado}: ache o lance certo.</b>
+    <div class="sub" style="margin-top:6px"><a href="${P.url}" target="_blank" rel="noopener">ver a partida no Chess.com</a></div>`;
+  desenhar();
+}
+
+$('btnDica').onclick = () => {
+  if (!P || resolvido) return;
+  usouDica = true;
+  desenhar(marcasDica());
+  $('msg').innerHTML = 'A peça marcada em azul é a que deve se mexer.';
+};
+
+$('btnSolucao').onclick = () => {
+  if (!P || resolvido) return;
+  resolvido = true;
+  const u = P.melhor_uci;
+  aplicar(u);
+  desenhar({ [u.slice(0, 2)]: 'ultimo', [u.slice(2, 4)]: 'ultimo' });
+  $('msg').innerHTML = `O lance certo era <b class="bom">${P.melhor_lance}</b>.`;
+  finalizar(false);
+};
+
+$('btnProximo').onclick = carregar;
+carregar();
+</script>
+</body>
+</html>

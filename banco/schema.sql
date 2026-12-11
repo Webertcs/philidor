@@ -63,7 +63,17 @@ CREATE TABLE treino (
   ultima_tentativa TIMESTAMPTZ
 );
 
+-- Histórico de cada tentativa nos puzzles
+CREATE TABLE tentativas (
+  id BIGSERIAL PRIMARY KEY,
+  erro_id BIGINT NOT NULL REFERENCES erros(id) ON DELETE CASCADE,
+  quando TIMESTAMPTZ NOT NULL DEFAULT now(),
+  acertou BOOLEAN NOT NULL,
+  usou_dica BOOLEAN NOT NULL DEFAULT false
+);
+
 CREATE INDEX ON partidas (data DESC);
+CREATE INDEX ON tentativas (quando DESC);
 CREATE INDEX ON lances (partida_url);
 CREATE INDEX ON erros (fase, tipo);
 CREATE INDEX ON treino (proxima_revisao);
