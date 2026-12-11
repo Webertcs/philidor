@@ -92,3 +92,26 @@ dialog h2 { margin: 0 0 14px; font-size: 20px; }
 .trilho div { height: 100%; border-radius: 4px; }
 .destaque { background: #2A2418; border-color: #4A3D20; color: #F2E3C2; }
 .centro { text-align: center; }
+
+/* ---------------- Tela larga (PC) ---------------- */
+.jogo { display: grid; grid-template-columns: 1fr; gap: 14px; }
+.jogo > .area-tab { order: 2; } .jogo > .area-ctx { order: 1; } .jogo > .area-ctrl { order: 3; }
+.area-ctx, .area-ctrl { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+@media (min-width: 980px) {
+  main { max-width: 1180px; padding: 20px 28px 40px; }
+  .abas { max-width: 640px; }
+  #periodo, #lados, #filtros { max-width: 520px; }
+  /* Treino e Armadilhas: tabuleiro à esquerda, informações à direita */
+  .jogo { grid-template-columns: minmax(0, min(640px, calc(100vh - 170px))) minmax(320px, 1fr);
+          grid-template-areas: "tab ctx" "tab ctrl"; grid-template-rows: auto 1fr; align-items: start; column-gap: 28px; }
+  .jogo > .area-tab { grid-area: tab; } .jogo > .area-ctx { grid-area: ctx; } .jogo > .area-ctrl { grid-area: ctrl; }
+  /* Painéis: duas colunas */
+  .painel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .painel > .larga { grid-column: 1 / -1; }
+  .painel3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@media (min-width: 1400px) {
+  .lista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

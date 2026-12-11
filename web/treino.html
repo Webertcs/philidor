@@ -25,19 +25,25 @@
   </header>
   <div class="barra" aria-hidden="true"><div id="progresso"></div></div>
 
-  <section id="area">
-    <div class="card" id="contexto">Buscando seu próximo puzzle...</div>
-  </section>
-
-  <div id="tabuleiro" class="tabuleiro" role="grid" aria-label="Tabuleiro"></div>
-  <div id="msg" aria-live="polite"></div>
-
-  <div class="botoes">
-    <button class="acao" id="btnDica">Dica</button>
-    <button class="acao" id="btnSolucao">Ver solução</button>
-    <button class="acao principal" id="btnProximo" hidden>Próximo</button>
+  <div class="jogo">
+    <div class="area-ctx">
+      <section id="area">
+        <div class="card" id="contexto">Buscando seu próximo puzzle...</div>
+      </section>
+    </div>
+    <div class="area-tab">
+      <div id="tabuleiro" class="tabuleiro" role="grid" aria-label="Tabuleiro"></div>
+    </div>
+    <div class="area-ctrl">
+      <div id="msg" aria-live="polite"></div>
+      <div class="botoes">
+        <button class="acao" id="btnDica">Dica</button>
+        <button class="acao" id="btnSolucao">Ver solução</button>
+        <button class="acao principal" id="btnProximo" hidden>Próximo</button>
+      </div>
+      <div class="sub" style="text-align:center">Errou? Ele volta amanhã. Acertou de primeira? Volta em alguns dias pra fixar.</div>
+    </div>
   </div>
-  <div class="sub" style="text-align:center">Errou? Ele volta amanhã. Acertou de primeira? Volta em alguns dias pra fixar.</div>
 </main>
 
 <script src="/comum.js"></script>

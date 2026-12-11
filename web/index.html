@@ -18,7 +18,7 @@
     </div>
   </header>
   <div id="periodo"></div>
-  <div id="conteudo" class="coluna"><div class="card">Carregando...</div></div>
+  <div id="conteudo" class="coluna painel"><div class="card">Carregando...</div></div>
 </main>
 
 <script src="/comum.js"></script>
@@ -73,15 +73,15 @@ function render(d) {
       </div>
     </div>
 
-    <div class="card">
-      <div class="titulo">Precisão por dia</div>
-      ${grafico(d.por_dia)}
-    </div>
-
     <div class="grade3">
       <div class="card centro"><div class="num p">${g.partidas}</div><div class="rot">partidas</div></div>
       <div class="card centro"><div class="num p" style="color:${corDe(vit, 55, 45)}">${vit}%</div><div class="rot">vitórias</div></div>
       <div class="card centro"><div class="num p">${g.vitorias}/${g.derrotas}/${g.empates}</div><div class="rot">V / D / E</div></div>
+    </div>
+
+    <div class="card larga">
+      <div class="titulo">Precisão por dia</div>
+      ${grafico(d.por_dia)}
     </div>
 
     <div class="card">

@@ -18,7 +18,7 @@
     </div>
   </header>
   <div id="periodo"></div>
-  <div id="conteudo" class="coluna"><div class="card">Carregando...</div></div>
+  <div id="conteudo" class="coluna painel"><div class="card">Carregando...</div></div>
 </main>
 
 <script src="/comum.js"></script>
@@ -81,7 +81,7 @@ function render(d) {
         <div class="trilho"><div style="width:${h.vit}%;background:${corDe(+h.vit, 55, 45)}"></div></div>`).join('')}
     </div>
 
-    <div class="card">
+    <div class="card larga">
       <div class="titulo">Seus piores lances</div>
       ${d.piores.map(e => `
         <div style="padding:8px 0;border-top:1px solid var(--borda)">
