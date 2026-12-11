@@ -192,12 +192,14 @@ async function finalizar(acertou) {
   }
 }
 
+const META = 10;  // puzzles por dia
+
 function atualizarPlacar(r) {
-  const feitos = +r.feitos_hoje, ac = +r.acertos_hoje, faltam = +r.faltam_hoje;
+  const feitos = +r.feitos_hoje, ac = +r.acertos_hoje, fila = +r.faltam_hoje;
   const pct = feitos ? Math.round(100 * ac / feitos) : 0;
-  $('placar').innerHTML = `Hoje: ${feitos} ${feitos === 1 ? 'feito' : 'feitos'} · ${pct}% de acerto<br><span class="sub">faltam ${faltam} para hoje</span>`;
-  const meta = 10;
-  $('progresso').style.width = Math.min(100, 100 * feitos / meta) + '%';
+  const meta = feitos >= META ? '<span style="color:var(--verde)">meta batida!</span>' : `meta ${feitos}/${META}`;
+  $('placar').innerHTML = `Hoje: ${meta} · ${pct}% de acerto<br><span class="sub">${fila} puzzles na fila</span>`;
+  $('progresso').style.width = Math.min(100, 100 * feitos / META) + '%';
 }
 
 function dataBR(iso) {
