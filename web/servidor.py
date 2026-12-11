@@ -22,6 +22,11 @@ except ImportError:
     print("Falta a biblioteca do banco. Rode:  py -m pip install -r requirements.txt")
     sys.exit(1)
 
+try:
+    import chess
+except ImportError:
+    chess = None
+
 RAIZ = Path(__file__).resolve().parent.parent
 PAGINA = Path(__file__).resolve().parent / "index.html"
 PORTA = 8000
@@ -49,7 +54,29 @@ def consultar(sql, params=(), um=False, escrever=False):
         return cur.fetchone() if um else cur.fetchall()
 
 
+def lances_legais(fen):
+    """{casa_origem: [casas_destino]} e a lista de lances que capturam (para o som)."""
+    if not chess:
+        return {}, []
+    board = chess.Board(fen)
+    legais, capturas = {}, []
+    for m in board.legal_moves:
+        de, para = chess.square_name(m.from_square), chess.square_name(m.to_square)
+        if para not in legais.setdefault(de, []):
+            legais[de].append(para)
+        if board.is_capture(m):
+            capturas.append(de + para)
+    return legais, capturas
+
+
 def proximo_puzzle():
+    p = _buscar_puzzle()
+    if p:
+        p["legais"], p["capturas"] = lances_legais(p["fen"])
+    return p
+
+
+def _buscar_puzzle():
     return consultar(f"""
         SELECT e.id, e.fen, e.tipo, e.lance_jogado, e.melhor_lance, e.melhor_uci, e.cor,
                e.fase, e.lance_n, e.perda, e.relogio,
