@@ -171,7 +171,9 @@ def analisar_partida(engine, p):
             if tipo in ("erro", "erro grave"):
                 erros.append({
                     "tipo": tipo, "fen": fen_antes, "lance_jogado": san,
-                    "melhor_lance": melhor_san, "perda": round(perda, 1),
+                    "melhor_lance": melhor_san,
+                    "melhor_uci": melhor.uci() if melhor_san else None,
+                    "perda": round(perda, 1),
                     "fase": fase_lance, "relogio": relogio_antes,
                     "lance_n": board.fullmove_number if minha_cor == chess.WHITE
                                else board.fullmove_number - 1,

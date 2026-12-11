@@ -8,7 +8,7 @@ O Philidor puxa suas partidas do **Chess.com**, analisa com o **Stockfish** e mo
 
 - [x] **1. Coleta**: baixar as partidas da última semana do Chess.com
 - [x] **2. Análise**: Stockfish lance a lance (precisão, erros por fase, relógio, tilt, horário)
-- [ ] **3. Banco de dados**: salvar tudo no Supabase
+- [x] **3. Banco de dados**: salvar tudo no Neon (projeto `philidor`)
 - [ ] **4. Telas**: Início, Meus erros, Aberturas, Treino, Partida analisada, Treino de abertura
 - [ ] **5. Puzzles e treino de abertura** com repetição espaçada
 
@@ -46,12 +46,36 @@ py analise/analisar.py
 
 Leva uns 20 a 30 minutos para uma semana de blitz. Pode interromper com Ctrl+C: ao rodar de novo, ele continua de onde parou. O relatório sai no terminal e em `dados/analise_semana.json`.
 
+### Etapa 3: salvar no banco (Neon)
+
+Preparação (só uma vez):
+
+1. `py -m pip install -r requirements.txt` (instala o conector do banco)
+2. Crie um arquivo `.env` na pasta do projeto (use o `.env.exemplo` como modelo) com a linha `DATABASE_URL=...` do Neon. Esse arquivo nunca vai para o GitHub.
+
+Depois:
+
+```bash
+py banco/salvar_no_banco.py
+```
+
+Pode rodar sempre que quiser: partidas repetidas são atualizadas, e cada erro novo vira um puzzle de treino.
+
+### Rotina para atualizar
+
+```bash
+py coleta/baixar_partidas.py
+py analise/analisar.py
+py banco/salvar_no_banco.py
+```
+
 ## Estrutura
 
 ```
 philidor/
 ├── coleta/     scripts que baixam as partidas
 ├── analise/    análise com o Stockfish
+├── banco/      envio para o Neon + estrutura das tabelas (schema.sql)
 ├── engine/     Stockfish (fica só no seu PC)
 ├── dados/      partidas baixadas (fica só no seu PC, não vai pro GitHub)
 └── README.md
