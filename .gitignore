@@ -1,0 +1,18 @@
+# Partidas baixadas ficam só no PC
+dados/*
+!dados/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Segredos
+.env
+.env.*
+
+# Sistema
+.DS_Store
+Thumbs.db
+.vscode/
