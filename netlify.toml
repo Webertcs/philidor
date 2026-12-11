@@ -1,0 +1,38 @@
+# Philidor - publicação no Netlify
+# O site é a pasta web/; a API fica em netlify/functions/api.mjs (rotas /api/...).
+# A variável DATABASE_URL (ou NETLIFY_DATABASE_URL) precisa estar configurada no Netlify.
+# Opcional: PHILIDOR_CHAVE = uma senha; o app pede essa chave uma vez em cada aparelho.
+
+[build]
+  publish = "web"
+  command = "python3 -m pip install chess && python3 web/preparar_armadilhas.py"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/treino"
+  to = "/treino.html"
+  status = 200
+
+[[redirects]]
+  from = "/armadilhas"
+  to = "/armadilhas.html"
+  status = 200
+
+[[redirects]]
+  from = "/erros"
+  to = "/erros.html"
+  status = 200
+
+[[redirects]]
+  from = "/aberturas"
+  to = "/aberturas.html"
+  status = 200
+
+# O servidor local (web/servidor.py) não vai para o site
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"

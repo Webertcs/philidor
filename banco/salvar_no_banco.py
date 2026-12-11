@@ -10,6 +10,7 @@ Precisa do arquivo .env com DATABASE_URL (veja .env.exemplo).
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -30,6 +31,8 @@ DADOS = RAIZ / "dados"
 
 
 def ler_env():
+    if os.environ.get("DATABASE_URL"):
+        return os.environ["DATABASE_URL"]
     env = RAIZ / ".env"
     if not env.exists():
         print("Não achei o arquivo .env na pasta do projeto.")
@@ -67,6 +70,34 @@ def uci_do_melhor(fen, melhor_pt):
         return chess.Board(fen).parse_san(ingles).uci()
     except ValueError:
         return None
+
+
+def lances_legais(fen):
+    """Casas disponíveis de cada peça e lances de captura (usados pelo app publicado)."""
+    board = chess.Board(fen)
+    legais, capturas = {}, []
+    for m in board.legal_moves:
+        de, para = chess.square_name(m.from_square), chess.square_name(m.to_square)
+        if para not in legais.setdefault(de, []):
+            legais[de].append(para)
+        if board.is_capture(m):
+            capturas.append(de + para)
+    return legais, capturas
+
+
+def completar_legais(cur):
+    """Preenche as casas disponíveis dos puzzles que ainda não têm."""
+    if not chess:
+        return 0
+    cur.execute("SELECT id, fen FROM erros WHERE legais IS NULL")
+    faltando = cur.fetchall()
+    linhas = []
+    for id_, fen in faltando:
+        legais, capturas = lances_legais(fen)
+        linhas.append((json.dumps(legais), json.dumps(capturas), id_))
+    if linhas:
+        cur.executemany("UPDATE erros SET legais = %s, capturas = %s WHERE id = %s", linhas)
+    return len(faltando)
 
 
 def main():
@@ -127,6 +158,9 @@ def main():
                     cur.execute("INSERT INTO treino (erro_id) VALUES (%s) ON CONFLICT DO NOTHING",
                                 (novo[0],))
                     novos_puzzles += 1
+        completados = completar_legais(cur)
+        if completados:
+            print(f"Casas disponíveis preenchidas em {completados} puzzles")
         con.commit()
 
         cur.execute("SELECT count(*), round(avg(precisao), 1), min(data)::date, max(data)::date FROM partidas")

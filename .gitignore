@@ -19,3 +19,10 @@ Thumbs.db
 
 # Stockfish (baixado no PC)
 engine/
+
+# Node / Netlify
+node_modules/
+.netlify/
+
+# Gerado na hora (servidor local e publicação)
+web/dados_armadilhas.json

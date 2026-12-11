@@ -59,19 +59,22 @@
 <script src="/comum.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-let LISTA = [], filtro = 'todas';
+let TODAS = null, LISTA = [], filtro = 'todas';
 let A = null;                      // armadilha aberta
 let pos = [], i = 0, modo = null, erros = 0, selecionada = null, marcas = {}, token = 0;
 
 // ---------------- Lista ----------------
 async function carregarLista() {
   try {
-    LISTA = await fetch('/api/armadilhas').then(r => r.json());
+    if (!TODAS) TODAS = await fetch('/dados_armadilhas.json').then(r => r.json());
   } catch (e) {
-    $('lista').innerHTML = '<div class="card">Não consegui falar com o servidor. Ele está rodando (py web/servidor.py)?</div>';
+    $('lista').innerHTML = '<div class="card">Não consegui carregar as armadilhas.</div>';
     return;
   }
-  if (LISTA.erro) { $('lista').innerHTML = `<div class="card">Erro: ${LISTA.erro}</div>`; return; }
+  let prog = [];
+  try { prog = await api('/api/armadilhas/progresso'); } catch (e) {}
+  const porId = Object.fromEntries((Array.isArray(prog) ? prog : []).map(p => [p.id, p]));
+  LISTA = TODAS.map(a => ({ ...a, tentativas: +(porId[a.id] || {}).tentativas || 0, sem_erro: +(porId[a.id] || {}).sem_erro || 0 }));
   const dominadas = LISTA.filter(a => a.sem_erro > 0).length;
   $('resumoLista').textContent = `${LISTA.length} armadilhas · ${dominadas} dominadas`;
   mostrarLista();
@@ -106,9 +109,10 @@ $('filtros').querySelectorAll('a').forEach(a => a.onclick = (e) => {
 async function abrir(id) {
   token++;
   try {
-    A = await fetch('/api/armadilhas/' + encodeURIComponent(id)).then(r => r.json());
-  } catch (e) { A = null; }
-  if (!A || A.erro) { location.hash = ''; return; }
+    if (!TODAS) TODAS = await fetch('/dados_armadilhas.json').then(r => r.json());
+  } catch (e) {}
+  A = (TODAS || []).find(a => a.id === id) || null;
+  if (!A) { location.hash = ''; return; }
   $('vLista').hidden = true; $('vDetalhe').hidden = false;
   $('dNome').textContent = A.nome;
   $('dAbertura').textContent = `${A.abertura} · você joga de ${A.lado}`;
@@ -208,7 +212,7 @@ async function terminar() {
     <div style="font-weight:500;margin-top:4px">${A.final_texto}</div>`;
   if (modo === 'praticar') {
     try {
-      await fetch('/api/armadilhas/progresso', {
+      await api('/api/armadilhas/progresso', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: A.id, sem_erro: perfeito })
       });

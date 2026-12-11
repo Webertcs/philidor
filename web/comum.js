@@ -65,6 +65,23 @@ function criarConfig(aoMudar) {
   return () => { montar(); dlg.showModal(); };
 }
 
+// ---------------- Acesso à API ----------------
+// Na versão publicada, a API pode pedir uma chave (variável PHILIDOR_CHAVE no Netlify).
+async function api(caminho, opcoes = {}) {
+  let chave = '';
+  try { chave = localStorage.getItem('philidor-chave') || ''; } catch (e) {}
+  const r = await fetch(caminho, { ...opcoes, headers: { ...(opcoes.headers || {}), 'x-chave': chave } });
+  if (r.status === 401) {
+    const nova = prompt('Digite a chave de acesso do Philidor:');
+    if (nova) {
+      try { localStorage.setItem('philidor-chave', nova.trim()); } catch (e) {}
+      return api(caminho, opcoes);
+    }
+    throw new Error('sem chave');
+  }
+  return r.json();
+}
+
 // ---------------- Menu de abas ----------------
 function montarMenu(ativa) {
   const abas = [['/', 'Início'], ['/treino', 'Treino'], ['/armadilhas', 'Armadilhas'], ['/erros', 'Erros'], ['/aberturas', 'Aberturas']];
@@ -224,7 +241,7 @@ function montarPeriodo(el, aoMudar) {
 }
 
 async function carregarPainel() {
-  return fetch('/api/painel?dias=' + periodo).then(r => r.json());
+  return api('/api/painel?dias=' + periodo);
 }
 
 const NOMES_ABERTURA = {

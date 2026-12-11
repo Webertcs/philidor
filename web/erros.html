@@ -96,7 +96,7 @@ function render(d) {
 
 async function carregar() {
   try { render(await carregarPainel()); }
-  catch (e) { $('conteudo').innerHTML = '<div class="card">Não consegui falar com o servidor. Ele está rodando (py web/servidor.py)?</div>'; }
+  catch (e) { $('conteudo').innerHTML = '<div class="card">Não consegui carregar os dados. Confira a internet (ou, no PC, se o servidor está rodando).</div>'; }
 }
 
 $('menu').appendChild(montarMenu('Erros'));

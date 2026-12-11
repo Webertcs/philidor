@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Philidor · Treino</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<main>
+  <div id="menu"></div>
+  <header>
+    <div>
+      <h1>Treino</h1>
+      <div class="sub">Puzzles dos seus próprios erros</div>
+    </div>
+    <div class="direita">
+      <div class="placar" id="placar">carregando...</div>
+      <button class="icone" id="btnConfig" aria-label="Configurações">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+      </button>
+    </div>
+  </header>
+  <div class="barra" aria-hidden="true"><div id="progresso"></div></div>
+
+  <section id="area">
+    <div class="card" id="contexto">Buscando seu próximo puzzle...</div>
+  </section>
+
+  <div id="tabuleiro" class="tabuleiro" role="grid" aria-label="Tabuleiro"></div>
+  <div id="msg" aria-live="polite"></div>
+
+  <div class="botoes">
+    <button class="acao" id="btnDica">Dica</button>
+    <button class="acao" id="btnSolucao">Ver solução</button>
+    <button class="acao principal" id="btnProximo" hidden>Próximo</button>
+  </div>
+  <div class="sub" style="text-align:center">Errou? Ele volta amanhã. Acertou de primeira? Volta em alguns dias pra fixar.</div>
+</main>
+
+<script src="/comum.js"></script>
+<script>
+let P = null, pos = [], vez = 'w', selecionada = null, marcasAtuais = {};
+let errouAlguma = false, usouDica = false, resolvido = false;
+const $ = (id) => document.getElementById(id);
+const ehMinha = (peca) => peca && ((vez === 'w') === (peca === peca.toUpperCase()));
+const destinos = (sq) => (P && P.legais && P.legais[sq]) || [];
+
+function desenhar(marcas = {}) {
+  marcasAtuais = marcas;
+  if (!P) { $('tabuleiro').innerHTML = ''; return; }
+  desenharTabuleiro($('tabuleiro'), pos, {
+    pretas: P.cor === 'pretas', marcas, selecionada,
+    alvos: selecionada && !resolvido ? destinos(selecionada) : [],
+    aoClicar: clicar,
+  });
+}
+
+function clicar(sq) {
+  if (!P || resolvido) return;
+  const [l, c] = coords(sq);
+  if (ehMinha(pos[l][c])) {
+    selecionada = selecionada === sq ? null : sq;
+    if (selecionada) som('selecionar');
+    desenhar(marcasDica()); return;
+  }
+  if (!selecionada) return;
+  const temLegais = P.legais && Object.keys(P.legais).length;
+  if (temLegais && !destinos(selecionada).includes(sq)) {   // lance ilegal: só desmarca
+    selecionada = null; desenhar(marcasDica()); return;
+  }
+  const tentativa = selecionada + sq;
+  const certo = P.melhor_uci.slice(0, 4);
+  selecionada = null;
+  if (tentativa === certo) {
+    const captura = aplicarLance(pos, P.melhor_uci);
+    resolvido = true;
+    som(captura ? 'capturar' : 'mover');
+    setTimeout(() => som('certo'), 120);
+    desenhar({ [certo.slice(0, 2)]: 'certo', [certo.slice(2, 4)]: 'certo' });
+    $('msg').innerHTML = errouAlguma || usouDica
+      ? `<b class="bom">Isso! ${P.melhor_lance}</b> era o lance.`
+      : `<b class="bom">Acertou de primeira! ${P.melhor_lance}</b>`;
+    finalizar(!errouAlguma && !usouDica);
+  } else {
+    errouAlguma = true;
+    som('errado');
+    desenhar({ [sq]: 'errado', ...marcasDica() });
+    $('msg').innerHTML = `<b class="ruim">Não é esse.</b> Tente de novo ou veja a solução.`;
+  }
+}
+
+function marcasDica() {
+  return usouDica && P ? { [P.melhor_uci.slice(0, 2)]: 'dica' } : {};
+}
+
+async function finalizar(acertou) {
+  $('btnDica').disabled = true; $('btnSolucao').disabled = true;
+  $('btnProximo').hidden = false;
+  try {
+    const r = await api('/api/resposta', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ erro_id: P.id, acertou, usou_dica: usouDica })
+    });
+    if (r.volta_em_dias) $('msg').innerHTML += `<div class="sub">Volta em ${r.volta_em_dias} dia${r.volta_em_dias > 1 ? 's' : ''}.</div>`;
+    if (r.resumo) atualizarPlacar(r.resumo);
+  } catch (e) {
+    $('msg').innerHTML += '<div class="sub">Não consegui salvar o resultado (o servidor está rodando?).</div>';
+  }
+}
+
+const META = 10;  // puzzles por dia
+
+function atualizarPlacar(r) {
+  const feitos = +r.feitos_hoje, ac = +r.acertos_hoje, fila = +r.faltam_hoje;
+  const pct = feitos ? Math.round(100 * ac / feitos) : 0;
+  const meta = feitos >= META ? '<span style="color:var(--verde)">meta batida!</span>' : `meta ${feitos}/${META}`;
+  $('placar').innerHTML = `Hoje: ${meta} · ${pct}% de acerto<br><span class="sub">${fila} puzzles na fila</span>`;
+  $('progresso').style.width = Math.min(100, 100 * feitos / META) + '%';
+}
+
+function dataBR(iso) {
+  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+}
+
+async function carregar() {
+  $('msg').textContent = ''; selecionada = null;
+  errouAlguma = false; usouDica = false; resolvido = false;
+  $('btnDica').disabled = false; $('btnSolucao').disabled = false; $('btnProximo').hidden = true;
+  let dados;
+  try {
+    dados = await api('/api/proximo');
+  } catch (e) {
+    $('contexto').textContent = 'Não consegui falar com o servidor. Confira a internet (ou, no PC, se o servidor está rodando).';
+    return;
+  }
+  if (dados.erro) { $('contexto').textContent = 'Erro: ' + dados.erro; return; }
+  atualizarPlacar(dados.resumo);
+  P = dados.puzzle;
+  if (!P) {
+    $('area').innerHTML = `<div class="card fim"><h2>Treino de hoje concluído! ♞</h2>
+      <p class="sub">Os puzzles que você errou voltam amanhã. Que tal treinar umas armadilhas?</p>
+      <a href="/armadilhas">Ir para Armadilhas</a></div>`;
+    desenhar(); $('btnDica').disabled = true; $('btnSolucao').disabled = true;
+    return;
+  }
+  ({ pos, vez } = lerFEN(P.fen));
+  const lado = P.cor === 'pretas' ? 'pretas' : 'brancas';
+  const perda = Math.round(+P.perda);
+  const rel = P.relogio != null ? ` com ${Math.round(+P.relogio)}s no relógio,` : '';
+  const adv = P.adversario ? ` contra ${P.adversario}${P.rating_adversario ? ' (' + P.rating_adversario + ')' : ''}` : '';
+  $('contexto').innerHTML = `
+    <div class="tags">
+      <span class="tag ${P.tipo === 'erro grave' ? 'grave' : ''}">${P.tipo}</span>
+      <span class="tag">${P.fase}</span>
+      ${P.abertura_familia ? `<span class="tag">${P.abertura_familia}</span>` : ''}
+    </div>
+    Partida de ${dataBR(P.data)}${adv}. No lance ${P.lance_n},${rel} você jogou
+    <b class="ruim">${P.lance_jogado}</b> e perdeu ${perda}% de chance de vitória.
+    <b>Você joga de ${lado}: ache o lance certo.</b>
+    <div class="sub" style="margin-top:6px"><a href="${P.url}" target="_blank" rel="noopener">ver a partida no Chess.com</a></div>`;
+  desenhar();
+}
+
+$('btnDica').onclick = () => {
+  if (!P || resolvido) return;
+  usouDica = true;
+  desenhar(marcasDica());
+  $('msg').innerHTML = 'A peça marcada em azul é a que deve se mexer.';
+};
+
+$('btnSolucao').onclick = () => {
+  if (!P || resolvido) return;
+  resolvido = true; selecionada = null;
+  const u = P.melhor_uci;
+  const captura = aplicarLance(pos, u);
+  som(captura ? 'capturar' : 'mover');
+  desenhar({ [u.slice(0, 2)]: 'ultimo', [u.slice(2, 4)]: 'ultimo' });
+  $('msg').innerHTML = `O lance certo era <b class="bom">${P.melhor_lance}</b>.`;
+  finalizar(false);
+};
+
+$('menu').appendChild(montarMenu('Treino'));
+$('btnProximo').onclick = carregar;
+$('btnConfig').onclick = criarConfig(() => desenhar(marcasAtuais));
+aplicarTema();
+carregar();
+</script>
+</body>
+</html>

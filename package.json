@@ -1,0 +1,8 @@
+{
+  "name": "philidor",
+  "private": true,
+  "description": "Philidor: treinador pessoal de xadrez",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.0"
+  }
+}

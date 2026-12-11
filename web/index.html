@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Philidor · Treino</title>
+<title>Philidor · Início</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
 <link rel="stylesheet" href="/estilo.css">
@@ -13,179 +13,106 @@
   <div id="menu"></div>
   <header>
     <div>
-      <h1>Treino</h1>
-      <div class="sub">Puzzles dos seus próprios erros</div>
-    </div>
-    <div class="direita">
-      <div class="placar" id="placar">carregando...</div>
-      <button class="icone" id="btnConfig" aria-label="Configurações">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
-      </button>
+      <div class="sub" id="saudacao">Olá!</div>
+      <h1>Philidor</h1>
     </div>
   </header>
-  <div class="barra" aria-hidden="true"><div id="progresso"></div></div>
-
-  <section id="area">
-    <div class="card" id="contexto">Buscando seu próximo puzzle...</div>
-  </section>
-
-  <div id="tabuleiro" class="tabuleiro" role="grid" aria-label="Tabuleiro"></div>
-  <div id="msg" aria-live="polite"></div>
-
-  <div class="botoes">
-    <button class="acao" id="btnDica">Dica</button>
-    <button class="acao" id="btnSolucao">Ver solução</button>
-    <button class="acao principal" id="btnProximo" hidden>Próximo</button>
-  </div>
-  <div class="sub" style="text-align:center">Errou? Ele volta amanhã. Acertou de primeira? Volta em alguns dias pra fixar.</div>
+  <div id="periodo"></div>
+  <div id="conteudo" class="coluna"><div class="card">Carregando...</div></div>
 </main>
 
 <script src="/comum.js"></script>
 <script>
-let P = null, pos = [], vez = 'w', selecionada = null, marcasAtuais = {};
-let errouAlguma = false, usouDica = false, resolvido = false;
 const $ = (id) => document.getElementById(id);
-const ehMinha = (peca) => peca && ((vez === 'w') === (peca === peca.toUpperCase()));
-const destinos = (sq) => (P && P.legais && P.legais[sq]) || [];
 
-function desenhar(marcas = {}) {
-  marcasAtuais = marcas;
-  if (!P) { $('tabuleiro').innerHTML = ''; return; }
-  desenharTabuleiro($('tabuleiro'), pos, {
-    pretas: P.cor === 'pretas', marcas, selecionada,
-    alvos: selecionada && !resolvido ? destinos(selecionada) : [],
-    aoClicar: clicar,
-  });
+function grafico(dias) {
+  if (dias.length < 2) return '<div class="rot">Poucos dias para desenhar o gráfico.</div>';
+  const vals = dias.map(d => +d.prec);
+  const min = Math.min(...vals) - 2, max = Math.max(...vals) + 2;
+  const L = 320, A = 80;
+  const pts = vals.map((v, k) => [k * L / (vals.length - 1), A - (v - min) / (max - min) * A]);
+  const ultimo = pts[pts.length - 1];
+  const rotulos = dias.length <= 8 ? dias : dias.filter((_, k) => k % Math.ceil(dias.length / 7) === 0);
+  return `<svg viewBox="-6 -6 ${L + 12} ${A + 12}" style="width:100%;height:auto;margin-top:8px;display:block" role="img" aria-label="Precisão por dia">
+      <polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="var(--dourado)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+      <circle cx="${ultimo[0]}" cy="${ultimo[1]}" r="5" fill="var(--dourado)"></circle>
+    </svg>
+    <div style="display:flex;justify-content:space-between" class="rot">${rotulos.map(d => `<span>${dataCurta(d.dia + 'T12:00:00')}</span>`).join('')}</div>`;
 }
 
-function clicar(sq) {
-  if (!P || resolvido) return;
-  const [l, c] = coords(sq);
-  if (ehMinha(pos[l][c])) {
-    selecionada = selecionada === sq ? null : sq;
-    if (selecionada) som('selecionar');
-    desenhar(marcasDica()); return;
-  }
-  if (!selecionada) return;
-  const temLegais = P.legais && Object.keys(P.legais).length;
-  if (temLegais && !destinos(selecionada).includes(sq)) {   // lance ilegal: só desmarca
-    selecionada = null; desenhar(marcasDica()); return;
-  }
-  const tentativa = selecionada + sq;
-  const certo = P.melhor_uci.slice(0, 4);
-  selecionada = null;
-  if (tentativa === certo) {
-    const captura = aplicarLance(pos, P.melhor_uci);
-    resolvido = true;
-    som(captura ? 'capturar' : 'mover');
-    setTimeout(() => som('certo'), 120);
-    desenhar({ [certo.slice(0, 2)]: 'certo', [certo.slice(2, 4)]: 'certo' });
-    $('msg').innerHTML = errouAlguma || usouDica
-      ? `<b class="bom">Isso! ${P.melhor_lance}</b> era o lance.`
-      : `<b class="bom">Acertou de primeira! ${P.melhor_lance}</b>`;
-    finalizar(!errouAlguma && !usouDica);
-  } else {
-    errouAlguma = true;
-    som('errado');
-    desenhar({ [sq]: 'errado', ...marcasDica() });
-    $('msg').innerHTML = `<b class="ruim">Não é esse.</b> Tente de novo ou veja a solução.`;
-  }
-}
+function render(d) {
+  const g = d.geral;
+  if (!+g.partidas) { $('conteudo').innerHTML = '<div class="card">Nenhuma partida nesse período. Rode a atualização das partidas.</div>'; return; }
+  const atual = d.rating_atual ? +d.rating_atual.meu_rating : null;
+  const ini = d.rating_inicio ? +d.rating_inicio.meu_rating : null;
+  const delta = atual != null && ini != null ? atual - ini : null;
+  const vit = Math.round(100 * g.vitorias / g.partidas);
+  const cor = Object.fromEntries(d.por_cor.map(c => [c.cor, c]));
+  const fases = [...d.fases].sort((a, b) => +a.prec - +b.prec);
+  const pior = d.aberturas.filter(a => +a.n >= 5).sort((a, b) => +a.vit - +b.vit)[0];
+  const melhorHora = [...d.horario].filter(h => +h.n >= 10).sort((a, b) => +b.vit - +a.vit)[0];
+  const t = d.treino;
+  const acertoTreino = +t.tentativas ? Math.round(100 * t.acertos / t.tentativas) : 0;
 
-function marcasDica() {
-  return usouDica && P ? { [P.melhor_uci.slice(0, 2)]: 'dica' } : {};
-}
+  const linhaCor = (nome, c) => c ? `
+      <div class="linha"><span>De ${nome} <span class="rot">· ${c.n} partidas</span></span><b style="color:${corDe(+c.vit, 55, 45)}">${c.vit}%</b></div>
+      <div class="trilho"><div style="width:${c.vit}%;background:${corDe(+c.vit, 55, 45)}"></div></div>` : '';
 
-async function finalizar(acertou) {
-  $('btnDica').disabled = true; $('btnSolucao').disabled = true;
-  $('btnProximo').hidden = false;
-  try {
-    const r = await fetch('/api/resposta', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ erro_id: P.id, acertou, usou_dica: usouDica })
-    }).then(r => r.json());
-    if (r.volta_em_dias) $('msg').innerHTML += `<div class="sub">Volta em ${r.volta_em_dias} dia${r.volta_em_dias > 1 ? 's' : ''}.</div>`;
-    if (r.resumo) atualizarPlacar(r.resumo);
-  } catch (e) {
-    $('msg').innerHTML += '<div class="sub">Não consegui salvar o resultado (o servidor está rodando?).</div>';
-  }
-}
+  $('conteudo').innerHTML = `
+    <div class="grade2">
+      <div class="card">
+        <div class="rot">Chess.com · Blitz</div>
+        <div class="num">${atual ?? '-'}</div>
+        <div class="rot" style="color:${delta > 0 ? 'var(--verde)' : delta < 0 ? 'var(--vermelho)' : 'var(--suave)'}">
+          ${delta == null ? '' : (delta > 0 ? '▲ ' : delta < 0 ? '▼ ' : '') + Math.abs(delta) + ' no período'}</div>
+      </div>
+      <div class="card">
+        <div class="rot">Precisão média</div>
+        <div class="num" style="color:var(--dourado)">${g.precisao}%</div>
+        <div class="rot">${g.graves_por_partida} erros graves por partida</div>
+      </div>
+    </div>
 
-const META = 10;  // puzzles por dia
+    <div class="card">
+      <div class="titulo">Precisão por dia</div>
+      ${grafico(d.por_dia)}
+    </div>
 
-function atualizarPlacar(r) {
-  const feitos = +r.feitos_hoje, ac = +r.acertos_hoje, fila = +r.faltam_hoje;
-  const pct = feitos ? Math.round(100 * ac / feitos) : 0;
-  const meta = feitos >= META ? '<span style="color:var(--verde)">meta batida!</span>' : `meta ${feitos}/${META}`;
-  $('placar').innerHTML = `Hoje: ${meta} · ${pct}% de acerto<br><span class="sub">${fila} puzzles na fila</span>`;
-  $('progresso').style.width = Math.min(100, 100 * feitos / META) + '%';
-}
+    <div class="grade3">
+      <div class="card centro"><div class="num p">${g.partidas}</div><div class="rot">partidas</div></div>
+      <div class="card centro"><div class="num p" style="color:${corDe(vit, 55, 45)}">${vit}%</div><div class="rot">vitórias</div></div>
+      <div class="card centro"><div class="num p">${g.vitorias}/${g.derrotas}/${g.empates}</div><div class="rot">V / D / E</div></div>
+    </div>
 
-function dataBR(iso) {
-  return new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+    <div class="card">
+      <div class="titulo">Brancas x pretas</div>
+      ${linhaCor('brancas', cor.brancas)}${linhaCor('pretas', cor.pretas)}
+    </div>
+
+    <div class="card destaque">
+      <div class="titulo">Foco sugerido</div>
+      <div style="font-size:14px;line-height:1.6">
+        ${fases[0] ? `• Sua pior fase é o <b>${fases[0].fase}</b> (${fases[0].prec}% de precisão).<br>` : ''}
+        ${pior ? `• Abertura que mais tira pontos: <b>${nomeAbertura(pior.familia)}</b> de ${pior.cor} (${pior.vit}% em ${pior.n} partidas).<br>` : ''}
+        ${melhorHora ? `• Seu melhor horário: <b>${melhorHora.faixa.toLowerCase()}</b> (${melhorHora.vit}% de vitórias).` : ''}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="linha"><span class="titulo" style="margin:0">Treino</span><span class="rot">${t.puzzles} puzzles resolvidos · ${acertoTreino}% de acerto</span></div>
+    </div>
+    <a href="/treino" class="acao principal" style="display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:14px;background:var(--verde);color:#0E1A13;font-weight:700;font-size:17px;text-decoration:none">Treinar agora</a>`;
 }
 
 async function carregar() {
-  $('msg').textContent = ''; selecionada = null;
-  errouAlguma = false; usouDica = false; resolvido = false;
-  $('btnDica').disabled = false; $('btnSolucao').disabled = false; $('btnProximo').hidden = true;
-  let dados;
-  try {
-    dados = await fetch('/api/proximo').then(r => r.json());
-  } catch (e) {
-    $('contexto').textContent = 'Não consegui falar com o servidor. Ele está rodando no terminal (py web/servidor.py)?';
-    return;
-  }
-  if (dados.erro) { $('contexto').textContent = 'Erro: ' + dados.erro; return; }
-  atualizarPlacar(dados.resumo);
-  P = dados.puzzle;
-  if (!P) {
-    $('area').innerHTML = `<div class="card fim"><h2>Treino de hoje concluído! ♞</h2>
-      <p class="sub">Os puzzles que você errou voltam amanhã. Que tal treinar umas armadilhas?</p>
-      <a href="/armadilhas">Ir para Armadilhas</a></div>`;
-    desenhar(); $('btnDica').disabled = true; $('btnSolucao').disabled = true;
-    return;
-  }
-  ({ pos, vez } = lerFEN(P.fen));
-  const lado = P.cor === 'pretas' ? 'pretas' : 'brancas';
-  const perda = Math.round(+P.perda);
-  const rel = P.relogio != null ? ` com ${Math.round(+P.relogio)}s no relógio,` : '';
-  const adv = P.adversario ? ` contra ${P.adversario}${P.rating_adversario ? ' (' + P.rating_adversario + ')' : ''}` : '';
-  $('contexto').innerHTML = `
-    <div class="tags">
-      <span class="tag ${P.tipo === 'erro grave' ? 'grave' : ''}">${P.tipo}</span>
-      <span class="tag">${P.fase}</span>
-      ${P.abertura_familia ? `<span class="tag">${P.abertura_familia}</span>` : ''}
-    </div>
-    Partida de ${dataBR(P.data)}${adv}. No lance ${P.lance_n},${rel} você jogou
-    <b class="ruim">${P.lance_jogado}</b> e perdeu ${perda}% de chance de vitória.
-    <b>Você joga de ${lado}: ache o lance certo.</b>
-    <div class="sub" style="margin-top:6px"><a href="${P.url}" target="_blank" rel="noopener">ver a partida no Chess.com</a></div>`;
-  desenhar();
+  try { render(await carregarPainel()); }
+  catch (e) { $('conteudo').innerHTML = '<div class="card">Não consegui carregar os dados. Confira a internet (ou, no PC, se o servidor está rodando).</div>'; }
 }
 
-$('btnDica').onclick = () => {
-  if (!P || resolvido) return;
-  usouDica = true;
-  desenhar(marcasDica());
-  $('msg').innerHTML = 'A peça marcada em azul é a que deve se mexer.';
-};
-
-$('btnSolucao').onclick = () => {
-  if (!P || resolvido) return;
-  resolvido = true; selecionada = null;
-  const u = P.melhor_uci;
-  const captura = aplicarLance(pos, u);
-  som(captura ? 'capturar' : 'mover');
-  desenhar({ [u.slice(0, 2)]: 'ultimo', [u.slice(2, 4)]: 'ultimo' });
-  $('msg').innerHTML = `O lance certo era <b class="bom">${P.melhor_lance}</b>.`;
-  finalizar(false);
-};
-
-$('menu').appendChild(montarMenu('Treino'));
-$('btnProximo').onclick = carregar;
-$('btnConfig').onclick = criarConfig(() => desenhar(marcasAtuais));
-aplicarTema();
+const h = new Date().getHours();
+$('saudacao').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ', Beto';
+$('menu').appendChild(montarMenu('Início'));
+montarPeriodo($('periodo'), carregar);
 carregar();
 </script>
 </body>
