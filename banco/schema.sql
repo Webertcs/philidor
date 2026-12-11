@@ -72,6 +72,14 @@ CREATE TABLE tentativas (
   usou_dica BOOLEAN NOT NULL DEFAULT false
 );
 
+-- Progresso nas armadilhas
+CREATE TABLE armadilhas_progresso (
+  id TEXT PRIMARY KEY,
+  tentativas INT NOT NULL DEFAULT 0,
+  sem_erro INT NOT NULL DEFAULT 0,
+  ultima TIMESTAMPTZ
+);
+
 CREATE INDEX ON partidas (data DESC);
 CREATE INDEX ON tentativas (quando DESC);
 CREATE INDEX ON lances (partida_url);

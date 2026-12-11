@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Philidor · Armadilhas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<main>
+  <div id="menu"></div>
+
+  <!-- Lista -->
+  <section id="vLista">
+    <header style="margin-bottom:12px">
+      <div>
+        <h1>Armadilhas</h1>
+        <div class="sub" id="resumoLista">Aprenda armadilhas clássicas jogando os lances.</div>
+      </div>
+    </header>
+    <div class="abas" id="filtros" style="margin-bottom:12px">
+      <a href="#" data-f="todas" class="ativa">Todas</a>
+      <a href="#" data-f="brancas">De brancas</a>
+      <a href="#" data-f="pretas">De pretas</a>
+    </div>
+    <div class="lista" id="lista"><div class="card">Carregando...</div></div>
+  </section>
+
+  <!-- Detalhe -->
+  <section id="vDetalhe" class="coluna" hidden>
+    <header>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="icone" id="btnVoltar" aria-label="Voltar para a lista">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+        </button>
+        <div>
+          <h1 id="dNome" style="font-size:22px"></h1>
+          <div class="sub" id="dAbertura"></div>
+        </div>
+      </div>
+      <button class="icone" id="btnConfig" aria-label="Configurações">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+      </button>
+    </header>
+    <div class="card" id="dTexto"></div>
+    <div id="tabuleiro" class="tabuleiro" role="grid" aria-label="Tabuleiro"></div>
+    <div id="msg" aria-live="polite"></div>
+    <div class="card"><div class="lances" id="dLances"></div></div>
+    <div class="botoes">
+      <button class="acao" id="btnAssistir">Assistir</button>
+      <button class="acao principal" id="btnPraticar">Praticar</button>
+      <button class="acao" id="btnMostrar" hidden>Mostrar lance</button>
+    </div>
+  </section>
+</main>
+
+<script src="/comum.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let LISTA = [], filtro = 'todas';
+let A = null;                      // armadilha aberta
+let pos = [], i = 0, modo = null, erros = 0, selecionada = null, marcas = {}, token = 0;
+
+// ---------------- Lista ----------------
+async function carregarLista() {
+  try {
+    LISTA = await fetch('/api/armadilhas').then(r => r.json());
+  } catch (e) {
+    $('lista').innerHTML = '<div class="card">Não consegui falar com o servidor. Ele está rodando (py web/servidor.py)?</div>';
+    return;
+  }
+  if (LISTA.erro) { $('lista').innerHTML = `<div class="card">Erro: ${LISTA.erro}</div>`; return; }
+  const dominadas = LISTA.filter(a => a.sem_erro > 0).length;
+  $('resumoLista').textContent = `${LISTA.length} armadilhas · ${dominadas} dominadas`;
+  mostrarLista();
+}
+
+function mostrarLista() {
+  const itens = LISTA.filter(a => filtro === 'todas' || a.lado === filtro);
+  $('lista').innerHTML = '';
+  for (const a of itens) {
+    const b = document.createElement('button');
+    b.className = 'card item';
+    const status = a.sem_erro > 0 ? '<span class="tag ok">dominada</span>'
+                 : a.tentativas > 0 ? `<span class="tag">${a.tentativas}x praticada</span>` : '';
+    b.innerHTML = `<div>
+        <div class="nome">${a.nome}</div>
+        <div class="sub">${a.abertura}</div>
+        <div class="tags" style="margin:6px 0 0"><span class="tag">de ${a.lado}</span><span class="tag">${a.nivel}</span>${status}</div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--suave)"><path d="M9 5l7 7-7 7"></path></svg>`;
+    b.onclick = () => { location.hash = a.id; };
+    $('lista').appendChild(b);
+  }
+}
+
+$('filtros').querySelectorAll('a').forEach(a => a.onclick = (e) => {
+  e.preventDefault(); filtro = a.dataset.f;
+  $('filtros').querySelectorAll('a').forEach(x => x.classList.toggle('ativa', x === a));
+  mostrarLista();
+});
+
+// ---------------- Detalhe ----------------
+async function abrir(id) {
+  token++;
+  try {
+    A = await fetch('/api/armadilhas/' + encodeURIComponent(id)).then(r => r.json());
+  } catch (e) { A = null; }
+  if (!A || A.erro) { location.hash = ''; return; }
+  $('vLista').hidden = true; $('vDetalhe').hidden = false;
+  $('dNome').textContent = A.nome;
+  $('dAbertura').textContent = `${A.abertura} · você joga de ${A.lado}`;
+  $('dTexto').innerHTML = A.resumo;
+  reiniciar();
+  $('msg').innerHTML = 'Escolha <b>Assistir</b> para ver a armadilha ou <b>Praticar</b> para jogar os seus lances.';
+}
+
+function reiniciar() {
+  token++;
+  ({ pos } = lerFEN(A.fen_inicial));
+  i = 0; erros = 0; selecionada = null; marcas = {}; modo = null;
+  $('btnMostrar').hidden = true;
+  desenhar(); listaLances();
+}
+
+const meuTurno = () => modo === 'praticar' && i < A.passos.length && (i % 2 === 0) === (A.lado === 'brancas');
+
+function desenhar() {
+  const passo = A && A.passos[i];
+  const alvos = meuTurno() && selecionada && passo.legais ? (passo.legais[selecionada] || []) : [];
+  desenharTabuleiro($('tabuleiro'), pos, {
+    pretas: A.lado === 'pretas', marcas, selecionada, alvos, aoClicar: clicar,
+  });
+}
+
+function listaLances() {
+  $('dLances').innerHTML = A.passos.map((p, k) => {
+    const num = k % 2 === 0 ? `<span style="color:var(--suave)">${k / 2 + 1}.</span>` : '';
+    let cls = k < i ? 'feito' : (k === i && modo ? 'atual' : '');
+    if (k === A.erro_indice && k < i) cls += ' erro';
+    const texto = k < i || modo !== 'praticar' ? p.san : '…';
+    return `${num}<span class="${cls}">${texto}</span>`;
+  }).join('');
+}
+
+function jogar(passo) {
+  const captura = aplicarLance(pos, passo.uci);
+  som(passo.xeque ? 'xeque' : captura ? 'capturar' : 'mover');
+  marcas = { [passo.uci.slice(0, 2)]: 'ultimo', [passo.uci.slice(2, 4)]: 'ultimo' };
+  const foiErro = i === A.erro_indice;
+  i++;
+  selecionada = null;
+  desenhar(); listaLances();
+  if (foiErro) $('msg').innerHTML = `<b class="ruim">O erro: ${passo.san}.</b> ${A.erro_texto}`;
+}
+
+function avancar() {
+  const meu = token;
+  if (i >= A.passos.length) return terminar();
+  if (meuTurno()) {
+    $('btnMostrar').hidden = false;
+    if (i !== A.erro_indice + 1) $('msg').innerHTML = 'Sua vez: jogue o próximo lance da armadilha.';
+    desenhar(); listaLances();
+    return;
+  }
+  $('btnMostrar').hidden = true;
+  setTimeout(() => {
+    if (meu !== token) return;
+    jogar(A.passos[i]);
+    avancar();
+  }, modo === 'assistir' ? 1100 : 650);
+}
+
+function clicar(sq) {
+  if (!meuTurno()) return;
+  const passo = A.passos[i];
+  const [l, c] = coords(sq);
+  const peca = pos[l][c];
+  const minha = peca && ((A.lado === 'brancas') === (peca === peca.toUpperCase()));
+  if (minha) {
+    selecionada = selecionada === sq ? null : sq;
+    if (selecionada) som('selecionar');
+    desenhar(); return;
+  }
+  if (!selecionada) return;
+  const destinos = (passo.legais && passo.legais[selecionada]) || [];
+  if (passo.legais && !destinos.includes(sq)) { selecionada = null; desenhar(); return; }
+  if (selecionada + sq === passo.uci.slice(0, 4)) {
+    jogar(passo);
+    avancar();
+  } else {
+    erros++;
+    som('errado');
+    marcas = { [sq]: 'errado' };
+    selecionada = null;
+    desenhar();
+    $('msg').innerHTML = '<b class="ruim">Não é esse.</b> Tente de novo ou toque em "Mostrar lance".';
+  }
+}
+
+async function terminar() {
+  $('btnMostrar').hidden = true;
+  som('vitoria');
+  const perfeito = modo === 'praticar' && erros === 0;
+  $('msg').innerHTML = `<b class="bom">${perfeito ? 'Perfeito, sem erros!' : 'Armadilha completa!'}</b>
+    <div style="font-weight:500;margin-top:4px">${A.final_texto}</div>`;
+  if (modo === 'praticar') {
+    try {
+      await fetch('/api/armadilhas/progresso', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: A.id, sem_erro: perfeito })
+      });
+    } catch (e) {}
+  }
+  modo = null;
+}
+
+$('btnAssistir').onclick = () => { reiniciar(); modo = 'assistir'; $('msg').textContent = 'Assistindo...'; listaLances(); avancar(); };
+$('btnPraticar').onclick = () => { reiniciar(); modo = 'praticar'; $('msg').textContent = ''; listaLances(); avancar(); };
+$('btnMostrar').onclick = () => {
+  if (!meuTurno()) return;
+  erros++;
+  jogar(A.passos[i]);
+  avancar();
+};
+$('btnVoltar').onclick = () => { location.hash = ''; };
+
+function rota() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (id) abrir(id);
+  else { token++; $('vDetalhe').hidden = true; $('vLista').hidden = false; carregarLista(); }
+}
+window.addEventListener('hashchange', rota);
+
+$('menu').appendChild(montarMenu('Armadilhas'));
+$('btnConfig').onclick = criarConfig(() => A && desenhar());
+aplicarTema();
+rota();
+</script>
+</body>
+</html>

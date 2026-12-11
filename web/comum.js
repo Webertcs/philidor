@@ -1,0 +1,202 @@
+// Philidor - peças compartilhadas entre as telas: tema, som, tabuleiro e menu.
+
+// ---------------- Configurações (ficam salvas neste navegador) ----------------
+const TABULEIROS = {
+  madeira: { nome: 'Madeira', clara: '#EBD9B4', escura: '#B07D52' },
+  verde:   { nome: 'Verde',   clara: '#EEEED2', escura: '#769656' },
+  marrom:  { nome: 'Marrom',  clara: '#F0D9B5', escura: '#B58863' },
+  azul:    { nome: 'Azul',    clara: '#DEE3E6', escura: '#8CA2AD' },
+  cinza:   { nome: 'Cinza',   clara: '#E0E0E0', escura: '#8E8E8E' },
+  roxo:    { nome: 'Roxo',    clara: '#EDE4F5', escura: '#8E6FB0' },
+};
+const PECAS = {
+  classicas: { nome: 'Clássicas' },
+  cburnett:  { nome: 'Lichess', url: 'https://lichess1.org/assets/piece/cburnett/' },
+  merida:    { nome: 'Merida',  url: 'https://lichess1.org/assets/piece/merida/' },
+  alpha:     { nome: 'Alpha',   url: 'https://lichess1.org/assets/piece/alpha/' },
+};
+const cfg = { tabuleiro: 'madeira', pecas: 'classicas', som: true };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('philidor-config') || '{}')); } catch (e) {}
+function salvarCfg() { try { localStorage.setItem('philidor-config', JSON.stringify(cfg)); } catch (e) {} }
+
+function aplicarTema() {
+  const t = TABULEIROS[cfg.tabuleiro] || TABULEIROS.madeira;
+  document.documentElement.style.setProperty('--clara', t.clara);
+  document.documentElement.style.setProperty('--escura', t.escura);
+}
+
+// Cria o painel de configurações; aoMudar() é chamado para redesenhar a tela.
+function criarConfig(aoMudar) {
+  const dlg = document.createElement('dialog');
+  dlg.id = 'config';
+  dlg.innerHTML = `
+    <h2>Configurações</h2>
+    <div class="grupo"><div>Tabuleiro</div><div class="opcoes" id="optTabuleiro"></div></div>
+    <div class="grupo"><div>Peças</div><div class="opcoes" id="optPecas"></div></div>
+    <div class="grupo"><div>Som</div><div class="opcoes" id="optSom"></div></div>
+    <button class="acao principal" id="btnFechar" style="width:100%">Pronto</button>`;
+  document.body.appendChild(dlg);
+  dlg.querySelector('#btnFechar').onclick = () => dlg.close();
+
+  function montar() {
+    const opt = (alvo, lista, chave, conteudo) => {
+      const el = dlg.querySelector('#' + alvo); el.innerHTML = '';
+      for (const [id, item] of Object.entries(lista)) {
+        const b = document.createElement('button');
+        b.className = 'opcao' + (cfg[chave] === id ? ' ativa' : '');
+        b.innerHTML = conteudo(id, item);
+        b.onclick = () => { cfg[chave] = id; salvarCfg(); aplicarTema(); montar(); aoMudar(); som('mover'); };
+        el.appendChild(b);
+      }
+    };
+    opt('optTabuleiro', TABULEIROS, 'tabuleiro', (id, t) =>
+      `<span class="amostra"><span style="background:${t.clara}"></span><span style="background:${t.escura}"></span><span style="background:${t.escura}"></span><span style="background:${t.clara}"></span></span>${t.nome}`);
+    opt('optPecas', PECAS, 'pecas', (id, p) =>
+      p.url ? `<img src="${p.url}wN.svg" width="28" height="28" alt="" onerror="this.remove()">${p.nome}` : `<span style="font-size:26px;line-height:1">♞</span>${p.nome}`);
+    const somEl = dlg.querySelector('#optSom'); somEl.innerHTML = '';
+    for (const [v, nome] of [[true, 'Ligado'], [false, 'Desligado']]) {
+      const b = document.createElement('button');
+      b.className = 'opcao' + (cfg.som === v ? ' ativa' : '');
+      b.textContent = nome;
+      b.onclick = () => { cfg.som = v; salvarCfg(); montar(); som('mover'); };
+      somEl.appendChild(b);
+    }
+  }
+  return () => { montar(); dlg.showModal(); };
+}
+
+// ---------------- Menu de abas ----------------
+function montarMenu(ativa) {
+  const abas = [['/', 'Treino'], ['/armadilhas', 'Armadilhas']];
+  const nav = document.createElement('nav');
+  nav.className = 'abas';
+  nav.innerHTML = abas.map(([href, nome]) =>
+    `<a href="${href}" class="${nome === ativa ? 'ativa' : ''}">${nome}</a>`).join('');
+  return nav;
+}
+
+// ---------------- Som (gerado no navegador, sem arquivos) ----------------
+let _audio = null;
+function som(tipo) {
+  if (!cfg.som) return;
+  try {
+    _audio = _audio || new (window.AudioContext || window.webkitAudioContext)();
+    const a = _audio, t0 = a.currentTime;
+    const toc = (quando, volume, freq) => {
+      const dur = 0.06;
+      const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
+      const ruido = a.createBufferSource(); ruido.buffer = buf;
+      const filtro = a.createBiquadFilter(); filtro.type = 'bandpass'; filtro.frequency.value = freq; filtro.Q.value = 1.2;
+      const g = a.createGain(); g.gain.value = volume;
+      ruido.connect(filtro).connect(g).connect(a.destination); ruido.start(t0 + quando);
+      const osc = a.createOscillator(); osc.frequency.setValueAtTime(190, t0 + quando);
+      osc.frequency.exponentialRampToValueAtTime(90, t0 + quando + 0.05);
+      const g2 = a.createGain(); g2.gain.setValueAtTime(volume * 0.6, t0 + quando);
+      g2.gain.exponentialRampToValueAtTime(0.001, t0 + quando + 0.07);
+      osc.connect(g2).connect(a.destination); osc.start(t0 + quando); osc.stop(t0 + quando + 0.08);
+    };
+    const nota = (quando, freq, dur, volume, forma = 'sine') => {
+      const o = a.createOscillator(); o.type = forma; o.frequency.value = freq;
+      const g = a.createGain(); g.gain.setValueAtTime(volume, t0 + quando);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + quando + dur);
+      o.connect(g).connect(a.destination); o.start(t0 + quando); o.stop(t0 + quando + dur);
+    };
+    if (tipo === 'mover') toc(0, 0.9, 1600);
+    if (tipo === 'capturar') { toc(0, 1.0, 1300); toc(0.05, 0.8, 2000); }
+    if (tipo === 'xeque') { toc(0, 0.9, 1600); nota(0.04, 520, 0.15, 0.08, 'triangle'); }
+    if (tipo === 'selecionar') toc(0, 0.25, 2600);
+    if (tipo === 'certo') { nota(0.08, 660, 0.25, 0.15); nota(0.2, 990, 0.35, 0.15); }
+    if (tipo === 'errado') nota(0, 180, 0.25, 0.12, 'triangle');
+    if (tipo === 'vitoria') { nota(0, 523, 0.2, 0.14); nota(0.15, 659, 0.2, 0.14); nota(0.3, 784, 0.45, 0.14); }
+  } catch (e) {}
+}
+
+// ---------------- Tabuleiro ----------------
+const GLIFO = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const FILES = 'abcdefgh';
+const nomeCasa = (l, c) => FILES[c] + (8 - l);
+const coords = (sq) => [8 - +sq[1], FILES.indexOf(sq[0])];
+
+function lerFEN(fen) {
+  const [linhas, turno] = fen.split(' ');
+  const pos = linhas.split('/').map(l => {
+    const linha = [];
+    for (const c of l) {
+      if (/\d/.test(c)) for (let i = 0; i < +c; i++) linha.push(null);
+      else linha.push(c);
+    }
+    return linha;
+  });
+  return { pos, vez: turno };
+}
+
+// Aplica um lance (formato e2e4) na posição. Devolve true se foi captura.
+function aplicarLance(pos, uci) {
+  const [l1, c1] = coords(uci.slice(0, 2)), [l2, c2] = coords(uci.slice(2, 4));
+  let peca = pos[l1][c1];
+  if (!peca) return false;
+  const tipo = peca.toLowerCase();
+  let captura = !!pos[l2][c2];
+  if (tipo === 'p' && c1 !== c2 && !pos[l2][c2]) { pos[l1][c2] = null; captura = true; }  // en passant
+  if (tipo === 'k' && Math.abs(c2 - c1) === 2) {                                          // roque
+    const [cTorre, cDest] = c2 > c1 ? [7, 5] : [0, 3];
+    pos[l1][cDest] = pos[l1][cTorre]; pos[l1][cTorre] = null;
+  }
+  if (tipo === 'p' && (l2 === 0 || l2 === 7)) {                                           // promoção
+    const prom = uci[4] || 'q';
+    peca = peca === peca.toUpperCase() ? prom.toUpperCase() : prom;
+  }
+  pos[l2][c2] = peca; pos[l1][c1] = null;
+  return captura;
+}
+
+function _glifo(peca, branca) {
+  const s = document.createElement('span');
+  s.textContent = GLIFO[peca.toLowerCase()];
+  s.className = branca ? 'branca' : 'preta';
+  return s;
+}
+
+function _desenharPeca(casa, peca) {
+  const conjunto = PECAS[cfg.pecas];
+  const branca = peca === peca.toUpperCase();
+  if (conjunto && conjunto.url) {
+    const img = document.createElement('img');
+    img.className = 'peca-img'; img.alt = '';
+    img.src = `${conjunto.url}${branca ? 'w' : 'b'}${peca.toUpperCase()}.svg`;
+    img.onerror = () => { img.replaceWith(_glifo(peca, branca)); };
+    casa.appendChild(img);
+  } else {
+    casa.appendChild(_glifo(peca, branca));
+  }
+}
+
+// opts: { pretas, marcas: {casa: classe}, selecionada, alvos: [casas], aoClicar(casa) }
+function desenharTabuleiro(el, pos, opts = {}) {
+  el.innerHTML = '';
+  const marcas = opts.marcas || {}, alvos = opts.alvos || [];
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j < 8; j++) {
+      const l = opts.pretas ? 7 - i : i, c = opts.pretas ? 7 - j : j;
+      const sq = nomeCasa(l, c);
+      const peca = pos[l][c];
+      const b = document.createElement('button');
+      b.className = 'casa ' + ((l + c) % 2 ? 'escura' : 'clara');
+      if (marcas[sq]) b.classList.add(marcas[sq]);
+      if (opts.selecionada === sq) b.classList.add('sel');
+      b.setAttribute('aria-label', sq + (peca ? ' ' + peca : ''));
+      if (peca) _desenharPeca(b, peca);
+      if (alvos.includes(sq)) {
+        const m = document.createElement('span');
+        m.className = peca ? 'anel' : 'ponto';
+        b.appendChild(m);
+      }
+      if (i === 7) { const f = document.createElement('span'); f.className = 'coord f'; f.textContent = FILES[c]; b.appendChild(f); }
+      if (j === 0) { const r = document.createElement('span'); r.className = 'coord r'; r.textContent = 8 - l; b.appendChild(r); }
+      if (opts.aoClicar) b.onclick = () => opts.aoClicar(sq);
+      el.appendChild(b);
+    }
+  }
+}

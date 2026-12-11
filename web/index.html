@@ -6,73 +6,15 @@
 <title>Philidor · Treino</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
-<style>
-  :root {
-    --fundo: #121418; --card: #1E2127; --borda: #2C3038; --texto: #F2F3F5; --suave: #A4AAB5;
-    --verde: #5BC489; --vermelho: #F07A6A; --dourado: #E8B84A;
-    --clara: #EBD9B4; --escura: #B07D52;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--fundo); color: var(--texto); font-family: Inter, system-ui, sans-serif; }
-  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; display: flex; flex-direction: column; gap: 14px; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-  h1 { margin: 0; font-family: 'Space Grotesk', sans-serif; font-size: 26px; }
-  .sub { font-size: 13px; color: var(--suave); }
-  .direita { display: flex; align-items: center; gap: 10px; }
-  .placar { font-size: 12px; white-space: nowrap; color: var(--dourado); font-weight: 600; text-align: right; }
-  .icone { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--borda); background: var(--card); color: var(--texto); cursor: pointer; display: flex; align-items: center; justify-content: center; }
-  .barra { height: 6px; border-radius: 3px; background: var(--borda); overflow: hidden; }
-  .barra div { height: 100%; background: var(--verde); width: 0; transition: width .3s; }
-  .card { background: var(--card); border: 1px solid var(--borda); border-radius: 12px; padding: 12px 14px; font-size: 15px; line-height: 1.5; }
-  .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
-  .tag { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 10px; background: var(--borda); color: var(--suave); }
-  .tag.grave { background: #3A2622; color: var(--vermelho); }
-  b.ruim { color: var(--vermelho); }
-  b.bom { color: var(--verde); }
-
-  #tabuleiro { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; aspect-ratio: 1; border-radius: 6px; overflow: hidden; user-select: none; }
-  .casa { border: 0; padding: 0; margin: 0; min-width: 0; min-height: 0; aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
-          font-size: clamp(28px, 9.5vw, 54px); line-height: 1; cursor: pointer; position: relative; font-family: 'Segoe UI Symbol', 'DejaVu Sans', serif; }
-  .casa.clara { background: var(--clara); } .casa.escura { background: var(--escura); }
-  .casa.sel::before { content: ''; position: absolute; inset: 0; background: rgba(232, 184, 74, .55); }
-  .casa.dica::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 4px #4A90E2; }
-  .casa.certo::before { content: ''; position: absolute; inset: 0; background: rgba(91, 196, 137, .7); }
-  .casa.errado::before { content: ''; position: absolute; inset: 0; background: rgba(240, 122, 106, .7); }
-  .casa.ultimo::before { content: ''; position: absolute; inset: 0; background: rgba(232, 207, 122, .7); }
-  .casa > * { position: relative; }
-  .ponto { position: absolute !important; width: 30%; height: 30%; border-radius: 50%; background: rgba(0, 0, 0, .25); pointer-events: none; }
-  .anel { position: absolute !important; inset: 4%; border-radius: 50%; border: 5px solid rgba(0, 0, 0, .25); pointer-events: none; }
-  .peca-img { width: 90%; height: 90%; pointer-events: none; }
-  .branca { color: #fff; text-shadow: 0 0 2px #000, 0 1px 2px #000; }
-  .preta { color: #1A1A1A; }
-  .coord { position: absolute !important; font-size: 10px; font-family: Inter, sans-serif; font-weight: 600; opacity: .75; color: #3a2a1a; }
-  .coord.f { right: 3px; bottom: 1px; } .coord.r { left: 3px; top: 1px; }
-
-  .botoes { display: flex; gap: 10px; }
-  button.acao { flex: 1; min-height: 48px; border-radius: 12px; border: 1px solid var(--borda); background: var(--card); color: var(--texto); font: 600 15px Inter, sans-serif; cursor: pointer; }
-  button.acao:disabled { opacity: .4; cursor: default; }
-  button.principal { background: var(--verde); border-color: var(--verde); color: #0E1A13; }
-  #msg { min-height: 24px; font-size: 15px; font-weight: 600; text-align: center; }
-  a { color: var(--verde); }
-  .fim { text-align: center; padding: 40px 10px; }
-
-  dialog { background: var(--card); color: var(--texto); border: 1px solid var(--borda); border-radius: 16px; padding: 20px; width: min(420px, 92vw); }
-  dialog::backdrop { background: rgba(0, 0, 0, .6); }
-  dialog h2 { margin: 0 0 14px; font-family: 'Space Grotesk', sans-serif; font-size: 20px; }
-  .grupo { margin-bottom: 16px; }
-  .grupo > div:first-child { font-size: 13px; color: var(--suave); margin-bottom: 8px; font-weight: 600; }
-  .opcoes { display: flex; gap: 8px; flex-wrap: wrap; }
-  .opcao { min-height: 44px; padding: 6px 12px; border-radius: 10px; border: 2px solid var(--borda); background: var(--fundo); color: var(--texto); cursor: pointer; font: 600 13px Inter, sans-serif; display: flex; align-items: center; gap: 8px; }
-  .opcao.ativa { border-color: var(--verde); }
-  .amostra { width: 28px; height: 28px; border-radius: 4px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; }
-</style>
+<link rel="stylesheet" href="/estilo.css">
 </head>
 <body>
 <main>
+  <div id="menu"></div>
   <header>
     <div>
       <h1>Treino</h1>
-      <div class="sub">Philidor · puzzles dos seus próprios erros</div>
+      <div class="sub">Puzzles dos seus próprios erros</div>
     </div>
     <div class="direita">
       <div class="placar" id="placar">carregando...</div>
@@ -87,7 +29,7 @@
     <div class="card" id="contexto">Buscando seu próximo puzzle...</div>
   </section>
 
-  <div id="tabuleiro" role="grid" aria-label="Tabuleiro"></div>
+  <div id="tabuleiro" class="tabuleiro" role="grid" aria-label="Tabuleiro"></div>
   <div id="msg" aria-live="polite"></div>
 
   <div class="botoes">
@@ -98,193 +40,22 @@
   <div class="sub" style="text-align:center">Errou? Ele volta amanhã. Acertou de primeira? Volta em alguns dias pra fixar.</div>
 </main>
 
-<dialog id="config">
-  <h2>Configurações</h2>
-  <div class="grupo"><div>Tabuleiro</div><div class="opcoes" id="optTabuleiro"></div></div>
-  <div class="grupo"><div>Peças</div><div class="opcoes" id="optPecas"></div></div>
-  <div class="grupo"><div>Som</div><div class="opcoes" id="optSom"></div></div>
-  <button class="acao principal" id="btnFechar" style="width:100%">Pronto</button>
-</dialog>
-
+<script src="/comum.js"></script>
 <script>
-// ---------------- Configurações (ficam salvas neste navegador) ----------------
-const TABULEIROS = {
-  madeira: { nome: 'Madeira', clara: '#EBD9B4', escura: '#B07D52' },
-  verde:   { nome: 'Verde',   clara: '#EEEED2', escura: '#769656' },
-  marrom:  { nome: 'Marrom',  clara: '#F0D9B5', escura: '#B58863' },
-  azul:    { nome: 'Azul',    clara: '#DEE3E6', escura: '#8CA2AD' },
-  cinza:   { nome: 'Cinza',   clara: '#E0E0E0', escura: '#8E8E8E' },
-  roxo:    { nome: 'Roxo',    clara: '#EDE4F5', escura: '#8E6FB0' },
-};
-const PECAS = {
-  classicas: { nome: 'Clássicas' },
-  cburnett:  { nome: 'Lichess', url: 'https://lichess1.org/assets/piece/cburnett/' },
-  merida:    { nome: 'Merida',  url: 'https://lichess1.org/assets/piece/merida/' },
-  alpha:     { nome: 'Alpha',   url: 'https://lichess1.org/assets/piece/alpha/' },
-};
-let cfg = { tabuleiro: 'madeira', pecas: 'classicas', som: true };
-try { Object.assign(cfg, JSON.parse(localStorage.getItem('philidor-config') || '{}')); } catch (e) {}
-function salvarCfg() { try { localStorage.setItem('philidor-config', JSON.stringify(cfg)); } catch (e) {} }
-
-function aplicarTema() {
-  const t = TABULEIROS[cfg.tabuleiro] || TABULEIROS.madeira;
-  document.documentElement.style.setProperty('--clara', t.clara);
-  document.documentElement.style.setProperty('--escura', t.escura);
-}
-
-function montarConfig() {
-  const opt = (alvo, lista, chave, conteudo) => {
-    const el = document.getElementById(alvo); el.innerHTML = '';
-    for (const [id, item] of Object.entries(lista)) {
-      const b = document.createElement('button');
-      b.className = 'opcao' + (cfg[chave] === id ? ' ativa' : '');
-      b.innerHTML = conteudo(id, item);
-      b.onclick = () => { cfg[chave] = id; salvarCfg(); aplicarTema(); montarConfig(); desenhar(marcasAtuais); som('mover'); };
-      el.appendChild(b);
-    }
-  };
-  opt('optTabuleiro', TABULEIROS, 'tabuleiro', (id, t) =>
-    `<span class="amostra"><span style="background:${t.clara}"></span><span style="background:${t.escura}"></span><span style="background:${t.escura}"></span><span style="background:${t.clara}"></span></span>${t.nome}`);
-  opt('optPecas', PECAS, 'pecas', (id, p) =>
-    p.url ? `<img src="${p.url}wN.svg" width="28" height="28" alt="" onerror="this.remove()">${p.nome}` : `<span style="font-size:26px;line-height:1">♞</span>${p.nome}`);
-  const somEl = document.getElementById('optSom'); somEl.innerHTML = '';
-  for (const [v, nome] of [[true, 'Ligado'], [false, 'Desligado']]) {
-    const b = document.createElement('button');
-    b.className = 'opcao' + (cfg.som === v ? ' ativa' : '');
-    b.textContent = nome;
-    b.onclick = () => { cfg.som = v; salvarCfg(); montarConfig(); som('mover'); };
-    somEl.appendChild(b);
-  }
-}
-
-// ---------------- Som (gerado no navegador, sem arquivos) ----------------
-let audio = null;
-function som(tipo) {
-  if (!cfg.som) return;
-  try {
-    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
-    const t0 = audio.currentTime;
-    const toc = (quando, volume, freq) => {
-      // "toc" de madeira: ruído curto filtrado + um grave rápido
-      const dur = 0.06;
-      const buf = audio.createBuffer(1, Math.floor(audio.sampleRate * dur), audio.sampleRate);
-      const d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 4);
-      const ruido = audio.createBufferSource(); ruido.buffer = buf;
-      const filtro = audio.createBiquadFilter(); filtro.type = 'bandpass'; filtro.frequency.value = freq; filtro.Q.value = 1.2;
-      const g = audio.createGain(); g.gain.value = volume;
-      ruido.connect(filtro).connect(g).connect(audio.destination); ruido.start(t0 + quando);
-      const osc = audio.createOscillator(); osc.frequency.setValueAtTime(190, t0 + quando);
-      osc.frequency.exponentialRampToValueAtTime(90, t0 + quando + 0.05);
-      const g2 = audio.createGain(); g2.gain.setValueAtTime(volume * 0.6, t0 + quando);
-      g2.gain.exponentialRampToValueAtTime(0.001, t0 + quando + 0.07);
-      osc.connect(g2).connect(audio.destination); osc.start(t0 + quando); osc.stop(t0 + quando + 0.08);
-    };
-    const nota = (quando, freq, dur, volume, forma = 'sine') => {
-      const o = audio.createOscillator(); o.type = forma; o.frequency.value = freq;
-      const g = audio.createGain(); g.gain.setValueAtTime(volume, t0 + quando);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + quando + dur);
-      o.connect(g).connect(audio.destination); o.start(t0 + quando); o.stop(t0 + quando + dur);
-    };
-    if (tipo === 'mover') toc(0, 0.9, 1600);
-    if (tipo === 'capturar') { toc(0, 1.0, 1300); toc(0.05, 0.8, 2000); }
-    if (tipo === 'selecionar') toc(0, 0.25, 2600);
-    if (tipo === 'certo') { nota(0.08, 660, 0.25, 0.15); nota(0.2, 990, 0.35, 0.15); }
-    if (tipo === 'errado') nota(0, 180, 0.25, 0.12, 'triangle');
-  } catch (e) {}
-}
-
-// ---------------- Tabuleiro ----------------
-const GLIFO = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
-const FILES = 'abcdefgh';
 let P = null, pos = [], vez = 'w', selecionada = null, marcasAtuais = {};
 let errouAlguma = false, usouDica = false, resolvido = false;
 const $ = (id) => document.getElementById(id);
-
-function lerFEN(fen) {
-  const [linhas, turno] = fen.split(' ');
-  pos = linhas.split('/').map(l => {
-    const linha = [];
-    for (const c of l) {
-      if (/\d/.test(c)) for (let i = 0; i < +c; i++) linha.push(null);
-      else linha.push(c);
-    }
-    return linha;
-  });
-  vez = turno;
-}
-
-const nome = (l, c) => FILES[c] + (8 - l);
-const coords = (sq) => [8 - +sq[1], FILES.indexOf(sq[0])];
 const ehMinha = (peca) => peca && ((vez === 'w') === (peca === peca.toUpperCase()));
 const destinos = (sq) => (P && P.legais && P.legais[sq]) || [];
 
-function aplicar(uci) {
-  const [l1, c1] = coords(uci.slice(0, 2)), [l2, c2] = coords(uci.slice(2, 4));
-  let peca = pos[l1][c1];
-  const tipo = peca.toLowerCase();
-  if (tipo === 'p' && c1 !== c2 && !pos[l2][c2]) pos[l1][c2] = null;          // en passant
-  if (tipo === 'k' && Math.abs(c2 - c1) === 2) {                              // roque
-    const [cTorre, cDest] = c2 > c1 ? [7, 5] : [0, 3];
-    pos[l1][cDest] = pos[l1][cTorre]; pos[l1][cTorre] = null;
-  }
-  if (tipo === 'p' && (l2 === 0 || l2 === 7)) {                               // promoção
-    const prom = uci[4] || 'q';
-    peca = peca === peca.toUpperCase() ? prom.toUpperCase() : prom;
-  }
-  pos[l2][c2] = peca; pos[l1][c1] = null;
-}
-
-function glifo(peca, branca) {
-  const s = document.createElement('span');
-  s.textContent = GLIFO[peca.toLowerCase()];
-  s.className = branca ? 'branca' : 'preta';
-  return s;
-}
-
-function desenharPeca(casa, peca) {
-  const conjunto = PECAS[cfg.pecas];
-  const branca = peca === peca.toUpperCase();
-  if (conjunto && conjunto.url) {
-    const img = document.createElement('img');
-    img.className = 'peca-img'; img.alt = '';
-    img.src = `${conjunto.url}${branca ? 'w' : 'b'}${peca.toUpperCase()}.svg`;
-    img.onerror = () => { img.replaceWith(glifo(peca, branca)); };
-    casa.appendChild(img);
-  } else {
-    casa.appendChild(glifo(peca, branca));
-  }
-}
-
 function desenhar(marcas = {}) {
   marcasAtuais = marcas;
-  const tab = $('tabuleiro');
-  tab.innerHTML = '';
-  if (!P) return;
-  const pretas = P.cor === 'pretas';
-  const alvos = selecionada && !resolvido ? destinos(selecionada) : [];
-  for (let i = 0; i < 8; i++) {
-    for (let j = 0; j < 8; j++) {
-      const l = pretas ? 7 - i : i, c = pretas ? 7 - j : j;
-      const sq = nome(l, c);
-      const peca = pos[l][c];
-      const b = document.createElement('button');
-      b.className = 'casa ' + ((l + c) % 2 ? 'escura' : 'clara');
-      if (marcas[sq]) b.classList.add(marcas[sq]);
-      if (selecionada === sq) b.classList.add('sel');
-      b.setAttribute('aria-label', sq + (peca ? ' ' + peca : ''));
-      if (peca) desenharPeca(b, peca);
-      if (alvos.includes(sq)) {
-        const m = document.createElement('span');
-        m.className = peca ? 'anel' : 'ponto';
-        b.appendChild(m);
-      }
-      if (i === 7) { const f = document.createElement('span'); f.className = 'coord f'; f.textContent = FILES[c]; b.appendChild(f); }
-      if (j === 0) { const r = document.createElement('span'); r.className = 'coord r'; r.textContent = 8 - l; b.appendChild(r); }
-      b.onclick = () => clicar(sq);
-      tab.appendChild(b);
-    }
-  }
+  if (!P) { $('tabuleiro').innerHTML = ''; return; }
+  desenharTabuleiro($('tabuleiro'), pos, {
+    pretas: P.cor === 'pretas', marcas, selecionada,
+    alvos: selecionada && !resolvido ? destinos(selecionada) : [],
+    aoClicar: clicar,
+  });
 }
 
 function clicar(sq) {
@@ -302,10 +73,9 @@ function clicar(sq) {
   }
   const tentativa = selecionada + sq;
   const certo = P.melhor_uci.slice(0, 4);
-  const captura = !!pos[l][c] || (P.capturas || []).includes(tentativa);
   selecionada = null;
   if (tentativa === certo) {
-    aplicar(P.melhor_uci);
+    const captura = aplicarLance(pos, P.melhor_uci);
     resolvido = true;
     som(captura ? 'capturar' : 'mover');
     setTimeout(() => som('certo'), 120);
@@ -371,11 +141,12 @@ async function carregar() {
   P = dados.puzzle;
   if (!P) {
     $('area').innerHTML = `<div class="card fim"><h2>Treino de hoje concluído! ♞</h2>
-      <p class="sub">Os puzzles que você errou voltam amanhã. Jogue umas partidas e rode a atualização para ganhar puzzles novos.</p></div>`;
-    $('tabuleiro').innerHTML = ''; $('btnDica').disabled = true; $('btnSolucao').disabled = true;
+      <p class="sub">Os puzzles que você errou voltam amanhã. Que tal treinar umas armadilhas?</p>
+      <a href="/armadilhas">Ir para Armadilhas</a></div>`;
+    desenhar(); $('btnDica').disabled = true; $('btnSolucao').disabled = true;
     return;
   }
-  lerFEN(P.fen);
+  ({ pos, vez } = lerFEN(P.fen));
   const lado = P.cor === 'pretas' ? 'pretas' : 'brancas';
   const perda = Math.round(+P.perda);
   const rel = P.relogio != null ? ` com ${Math.round(+P.relogio)}s no relógio,` : '';
@@ -404,19 +175,16 @@ $('btnSolucao').onclick = () => {
   if (!P || resolvido) return;
   resolvido = true; selecionada = null;
   const u = P.melhor_uci;
-  const [l, c] = coords(u.slice(2, 4));
-  const captura = !!pos[l][c];
-  aplicar(u);
+  const captura = aplicarLance(pos, u);
   som(captura ? 'capturar' : 'mover');
   desenhar({ [u.slice(0, 2)]: 'ultimo', [u.slice(2, 4)]: 'ultimo' });
   $('msg').innerHTML = `O lance certo era <b class="bom">${P.melhor_lance}</b>.`;
   finalizar(false);
 };
 
+$('menu').appendChild(montarMenu('Treino'));
 $('btnProximo').onclick = carregar;
-$('btnConfig').onclick = () => { montarConfig(); $('config').showModal(); };
-$('btnFechar').onclick = () => $('config').close();
-
+$('btnConfig').onclick = criarConfig(() => desenhar(marcasAtuais));
 aplicarTema();
 carregar();
 </script>

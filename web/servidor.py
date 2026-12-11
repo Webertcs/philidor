@@ -28,7 +28,14 @@ except ImportError:
     chess = None
 
 RAIZ = Path(__file__).resolve().parent.parent
-PAGINA = Path(__file__).resolve().parent / "index.html"
+WEB = Path(__file__).resolve().parent
+ARQUIVOS = {  # endereço -> (arquivo, tipo)
+    "/": ("index.html", "text/html"),
+    "/index.html": ("index.html", "text/html"),
+    "/armadilhas": ("armadilhas.html", "text/html"),
+    "/comum.js": ("comum.js", "text/javascript"),
+    "/estilo.css": ("estilo.css", "text/css"),
+}
 PORTA = 8000
 HOJE = "(now() AT TIME ZONE 'America/Sao_Paulo')::date"
 
@@ -114,6 +121,59 @@ def registrar(erro_id, acertou, usou_dica):
     return novo
 
 
+# ---------------- Armadilhas ----------------
+def em_portugues(san):
+    return san.translate(str.maketrans({"N": "C", "Q": "D", "R": "T", "K": "R"}))
+
+
+def preparar_armadilhas():
+    """Confere cada armadilha com a biblioteca de xadrez e monta os passos."""
+    dados = json.loads((WEB / "armadilhas.json").read_text(encoding="utf-8"))
+    prontas = {}
+    for a in dados:
+        if not chess:
+            break
+        board = chess.Board()
+        passos = []
+        try:
+            for k, san in enumerate(a["lances"]):
+                lance = board.parse_san(san)
+                legais = {}
+                for m in board.legal_moves:
+                    legais.setdefault(chess.square_name(m.from_square), []).append(
+                        chess.square_name(m.to_square))
+                pt = em_portugues(board.san(lance))
+                board.push(lance)
+                passos.append({"uci": lance.uci(), "san": pt, "legais": legais,
+                               "xeque": board.is_check()})
+        except ValueError as e:
+            print(f"  Aviso: armadilha '{a['id']}' tem um lance inválido no lance {k + 1} ({san}): {e}")
+            continue
+        prontas[a["id"]] = {**{c: v for c, v in a.items() if c != "lances"},
+                            "fen_inicial": chess.STARTING_FEN, "passos": passos}
+    return prontas
+
+
+ARMADILHAS = preparar_armadilhas()
+
+
+def lista_armadilhas():
+    prog = {r["id"]: r for r in consultar("SELECT id, tentativas, sem_erro FROM armadilhas_progresso")}
+    return [{"id": a["id"], "nome": a["nome"], "abertura": a["abertura"], "lado": a["lado"],
+             "nivel": a["nivel"], "tentativas": prog.get(a["id"], {}).get("tentativas", 0),
+             "sem_erro": prog.get(a["id"], {}).get("sem_erro", 0)}
+            for a in ARMADILHAS.values()]
+
+
+def salvar_progresso(id_, sem_erro):
+    consultar("""
+        INSERT INTO armadilhas_progresso (id, tentativas, sem_erro, ultima)
+        VALUES (%s, 1, %s, now())
+        ON CONFLICT (id) DO UPDATE SET tentativas = armadilhas_progresso.tentativas + 1,
+            sem_erro = armadilhas_progresso.sem_erro + EXCLUDED.sem_erro, ultima = now()
+    """, (id_, int(sem_erro)), escrever=True)
+
+
 def resumo():
     return consultar(f"""
         SELECT
@@ -140,13 +200,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         try:
-            if self.path in ("/", "/index.html"):
-                corpo = PAGINA.read_bytes()
+            caminho = self.path.split("?")[0].split("#")[0]
+            if caminho in ARQUIVOS:
+                nome, tipo = ARQUIVOS[caminho]
+                corpo = (WEB / nome).read_bytes()
                 self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Type", f"{tipo}; charset=utf-8")
                 self.send_header("Content-Length", str(len(corpo)))
+                self.send_header("Cache-Control", "no-cache")
                 self.end_headers()
                 self.wfile.write(corpo)
+            elif caminho == "/api/armadilhas":
+                self._json(lista_armadilhas())
+            elif caminho.startswith("/api/armadilhas/"):
+                a = ARMADILHAS.get(caminho.rsplit("/", 1)[1])
+                self._json(a if a else {"erro": "armadilha não encontrada"}, 200 if a else 404)
             elif self.path == "/api/proximo":
                 self._json({"puzzle": proximo_puzzle(), "resumo": resumo()})
             elif self.path == "/api/resumo":
@@ -159,7 +227,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         try:
-            if self.path == "/api/resposta":
+            if self.path == "/api/armadilhas/progresso":
+                tamanho = int(self.headers.get("Content-Length", 0))
+                dados = json.loads(self.rfile.read(tamanho) or b"{}")
+                if dados.get("id") in ARMADILHAS:
+                    salvar_progresso(dados["id"], bool(dados.get("sem_erro")))
+                self._json({"ok": True})
+            elif self.path == "/api/resposta":
                 tamanho = int(self.headers.get("Content-Length", 0))
                 dados = json.loads(self.rfile.read(tamanho) or b"{}")
                 dias = registrar(int(dados["erro_id"]), bool(dados["acertou"]),
@@ -183,6 +257,7 @@ if __name__ == "__main__":
         print(f"A porta {PORTA} já está em uso. Feche o outro servidor (ou o terminal antigo) e tente de novo.")
         sys.exit(1)
     print(f"Philidor rodando em {endereco}  (Ctrl+C para parar)")
+    print(f"{len(ARMADILHAS)} armadilhas carregadas")
     webbrowser.open(endereco)
     try:
         servidor.serve_forever()
