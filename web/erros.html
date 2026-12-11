@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Philidor · Meus erros</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<main>
+  <div id="menu"></div>
+  <header>
+    <div>
+      <h1>Meus erros</h1>
+      <div class="sub">Onde, quando e como você perde pontos</div>
+    </div>
+  </header>
+  <div id="periodo"></div>
+  <div id="conteudo" class="coluna"><div class="card">Carregando...</div></div>
+</main>
+
+<script src="/comum.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+
+function render(d) {
+  if (!+d.geral.partidas) { $('conteudo').innerHTML = '<div class="card">Nenhuma partida nesse período.</div>'; return; }
+  const ordemFase = { 'abertura': 1, 'meio-jogo': 2, 'final': 3 };
+  const fases = [...d.fases].sort((a, b) => ordemFase[a.fase] - ordemFase[b.fase]);
+  const totalGraves = fases.reduce((s, f) => s + +f.graves, 0) || 1;
+  const pior = [...fases].sort((a, b) => +a.prec - +b.prec)[0];
+
+  const rel = Object.fromEntries(d.relogio.map(r => [r.pouco_tempo ? 'pouco' : 'com', r]));
+  const taxa = (r) => r && +r.graves ? Math.round(+r.lances / +r.graves) : null;
+  const gravesPouco = rel.pouco ? +rel.pouco.graves : 0;
+  const pctPouco = Math.round(100 * gravesPouco / totalGraves);
+
+  const t = d.tilt;
+  const linhaTilt = (nome, n, v) => +n ? `
+    <div class="linha"><span>Depois de ${nome} <span class="rot">· ${n}</span></span><b style="color:${corDe(+v, 55, 45)}">${v}%</b></div>
+    <div class="trilho"><div style="width:${v}%;background:${corDe(+v, 55, 45)}"></div></div>` : '';
+  const tiltTexto = +t.n_2derrotas && +t.vit_2derrotas >= +d.geral.vitorias / +d.geral.partidas * 100 - 5
+    ? 'Boa notícia: você não entra em tilt. Perder não derruba o seu jogo.'
+    : 'Depois de perder, seu aproveitamento cai. Vale fazer uma pausa depois de 2 derrotas seguidas.';
+
+  $('conteudo').innerHTML = `
+    <div class="card">
+      <div class="titulo">Precisão por fase</div>
+      ${fases.map(f => `
+        <div class="linha"><span>${f.fase} <span class="rot">· ${f.graves} erros graves (${Math.round(100 * f.graves / totalGraves)}%)</span></span>
+          <b style="color:${corDe(+f.prec, 88, 84)}">${f.prec}%</b></div>
+        <div class="trilho"><div style="width:${f.prec}%;background:${corDe(+f.prec, 88, 84)}"></div></div>`).join('')}
+      ${pior ? `<div class="rot" style="color:var(--dourado)">Foco sugerido: ${pior.fase}</div>` : ''}
+    </div>
+
+    <div class="card">
+      <div class="titulo">Relógio (menos de 20 segundos)</div>
+      <div class="grade2">
+        <div><div class="num p">${taxa(rel.com) ? '1 a cada ' + taxa(rel.com) : '-'}</div><div class="rot">erro grave com tempo (lances)</div></div>
+        <div><div class="num p">${taxa(rel.pouco) ? '1 a cada ' + taxa(rel.pouco) : '-'}</div><div class="rot">erro grave com pouco tempo</div></div>
+      </div>
+      <div class="rot" style="margin-top:10px">${pctPouco}% dos seus erros graves foram com pouco tempo.
+        ${pctPouco < 15 ? 'O problema não é o relógio: é atenção.' : 'O relógio está pesando: tente gastar menos tempo na abertura.'}</div>
+    </div>
+
+    <div class="card">
+      <div class="titulo">Depois de cada resultado</div>
+      ${linhaTilt('uma vitória', t.n_vitoria, t.vit_vitoria)}
+      ${linhaTilt('uma derrota', t.n_derrota, t.vit_derrota)}
+      ${linhaTilt('2 derrotas seguidas', t.n_2derrotas, t.vit_2derrotas)}
+      <div class="rot">${tiltTexto}</div>
+    </div>
+
+    <div class="card">
+      <div class="titulo">Por horário</div>
+      ${d.horario.map(h => `
+        <div class="linha"><span>${h.faixa} <span class="rot">· ${h.n} partidas · precisão ${h.prec}%</span></span>
+          <b style="color:${corDe(+h.vit, 55, 45)}">${h.vit}%</b></div>
+        <div class="trilho"><div style="width:${h.vit}%;background:${corDe(+h.vit, 55, 45)}"></div></div>`).join('')}
+    </div>
+
+    <div class="card">
+      <div class="titulo">Seus piores lances</div>
+      ${d.piores.map(e => `
+        <div style="padding:8px 0;border-top:1px solid var(--borda)">
+          <div class="linha"><span>Lance ${e.lance_n}: <b class="ruim">${e.lance_jogado}</b>${e.melhor_lance ? ` · melhor: <b class="bom">${e.melhor_lance}</b>` : ''}</span>
+            <span class="rot">-${Math.round(+e.perda)}%</span></div>
+          <div class="rot">${dataCurta(e.data)} · de ${e.cor} · ${e.fase}${e.relogio != null ? ` · ${Math.round(+e.relogio)}s no relógio` : ''} ·
+            <a href="${e.url}" target="_blank" rel="noopener">ver partida</a></div>
+        </div>`).join('')}
+      <a href="/treino" style="display:block;margin-top:10px;font-weight:600">Treinar esses erros</a>
+    </div>`;
+}
+
+async function carregar() {
+  try { render(await carregarPainel()); }
+  catch (e) { $('conteudo').innerHTML = '<div class="card">Não consegui falar com o servidor. Ele está rodando (py web/servidor.py)?</div>'; }
+}
+
+$('menu').appendChild(montarMenu('Erros'));
+montarPeriodo($('periodo'), carregar);
+carregar();
+</script>
+</body>
+</html>

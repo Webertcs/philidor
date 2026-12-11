@@ -67,7 +67,7 @@ function criarConfig(aoMudar) {
 
 // ---------------- Menu de abas ----------------
 function montarMenu(ativa) {
-  const abas = [['/', 'Treino'], ['/armadilhas', 'Armadilhas']];
+  const abas = [['/', 'Início'], ['/treino', 'Treino'], ['/armadilhas', 'Armadilhas'], ['/erros', 'Erros'], ['/aberturas', 'Aberturas']];
   const nav = document.createElement('nav');
   nav.className = 'abas';
   nav.innerHTML = abas.map(([href, nome]) =>
@@ -200,3 +200,52 @@ function desenharTabuleiro(el, pos, opts = {}) {
     }
   }
 }
+
+// ---------------- Painel: período e nomes ----------------
+const PERIODOS = [[7, '7 dias'], [30, '30 dias'], [3650, 'Tudo']];
+let periodo = 7;
+try { periodo = +localStorage.getItem('philidor-periodo') || 7; } catch (e) {}
+
+// Monta os botões de período; aoMudar(dias) recarrega a tela.
+function montarPeriodo(el, aoMudar) {
+  el.className = 'abas';
+  el.innerHTML = '';
+  for (const [d, nome] of PERIODOS) {
+    const a = document.createElement('a');
+    a.href = '#'; a.textContent = nome;
+    if (d === periodo) a.className = 'ativa';
+    a.onclick = (e) => {
+      e.preventDefault(); periodo = d;
+      try { localStorage.setItem('philidor-periodo', d); } catch (err) {}
+      montarPeriodo(el, aoMudar); aoMudar(d);
+    };
+    el.appendChild(a);
+  }
+}
+
+async function carregarPainel() {
+  return fetch('/api/painel?dias=' + periodo).then(r => r.json());
+}
+
+const NOMES_ABERTURA = {
+  'French Defense': 'Defesa Francesa', 'Sicilian Defense': 'Defesa Siciliana', 'Italian Game': 'Italiana',
+  'Caro Kann Defense': 'Caro-Kann', 'Queens Pawn Opening': 'Peão da Dama', 'Reti Opening': 'Abertura Réti',
+  'Bishops Opening': 'Abertura do Bispo', 'Indian Game': 'Defesa Índia', 'Modern Defense': 'Defesa Moderna',
+  'Philidor Defense': 'Defesa Philidor', 'Scandinavian Defense': 'Defesa Escandinava', 'Ruy Lopez Opening': 'Ruy Lopez',
+  'Englund Gambit': 'Gambito Englund', 'Kings Pawn Opening': 'Peão do Rei', 'Pirc Defense': 'Defesa Pirc',
+  'Scotch Game': 'Escocesa', 'Vienna Game': 'Vienense', 'Petrovs Defense': 'Defesa Petrov', 'Russian Game': 'Defesa Petrov',
+  'Kings Indian Defense': 'Índia do Rei', 'Kings Indian Attack': 'Ataque Índio do Rei', 'Queens Gambit': 'Gambito da Dama',
+  'London System': 'Sistema Londres', 'Center Game': 'Jogo do Centro', 'Alekhines Defense': 'Defesa Alekhine',
+  'Dutch Defense': 'Defesa Holandesa', 'English Opening': 'Inglesa', 'Four Knights Game': 'Quatro Cavalos',
+  'Three Knights Opening': 'Três Cavalos', 'Owen Defense': 'Defesa Owen', 'Kings Gambit': 'Gambito do Rei',
+  'Slav Defense': 'Defesa Eslava', 'Nimzowitsch Defense': 'Defesa Nimzowitsch', 'Nimzo Larsen Attack': 'Ataque Nimzo-Larsen',
+  'Two Knights Defense': 'Dois Cavalos', 'Ponziani Opening': 'Ponziani', 'Damiano Defense': 'Defesa Damiano',
+  'Elephant Gambit': 'Gambito Elefante', 'Latvian Gambit': 'Gambito Letão', 'Grob Opening': 'Abertura Grob',
+  'Polish Opening': 'Abertura Polonesa', 'Birds Opening': 'Abertura Bird', 'Benoni Defense': 'Defesa Benoni',
+  'Grunfeld Defense': 'Defesa Grünfeld', 'Nimzo Indian Defense': 'Nimzo-Índia', 'Queens Indian Defense': 'Índia da Dama',
+  'Catalan Opening': 'Catalã', 'Trompowsky Attack': 'Ataque Trompowsky', 'Budapest Defense': 'Gambito Budapeste',
+  'Hungarian Opening': 'Abertura Húngara', 'Van t Kruijs Opening': 'Abertura Van\'t Kruijs', 'Desconhecida': 'Desconhecida',
+};
+const nomeAbertura = (n) => NOMES_ABERTURA[n] || n || 'Desconhecida';
+const corDe = (v, bom, medio) => v >= bom ? 'var(--verde)' : v >= medio ? 'var(--dourado)' : 'var(--vermelho)';
+const dataCurta = (iso) => new Date(iso).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });

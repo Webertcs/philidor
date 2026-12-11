@@ -30,9 +30,11 @@ except ImportError:
 RAIZ = Path(__file__).resolve().parent.parent
 WEB = Path(__file__).resolve().parent
 ARQUIVOS = {  # endereço -> (arquivo, tipo)
-    "/": ("index.html", "text/html"),
-    "/index.html": ("index.html", "text/html"),
+    "/": ("inicio.html", "text/html"),
+    "/treino": ("index.html", "text/html"),
     "/armadilhas": ("armadilhas.html", "text/html"),
+    "/erros": ("erros.html", "text/html"),
+    "/aberturas": ("aberturas.html", "text/html"),
     "/comum.js": ("comum.js", "text/javascript"),
     "/estilo.css": ("estilo.css", "text/css"),
 }
@@ -119,6 +121,79 @@ def registrar(erro_id, acertou, usou_dica):
     consultar("INSERT INTO tentativas (erro_id, acertou, usou_dica) VALUES (%s, %s, %s)",
               (erro_id, acertou, usou_dica), escrever=True)
     return novo
+
+
+# ---------------- Painel (Início, Erros, Aberturas) ----------------
+def painel(dias):
+    periodo = "p.data >= now() - make_interval(days => %(dias)s)"
+    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as con, con.cursor() as _cur:
+        def q(sql, um=False):
+            _cur.execute(sql, {"dias": dias} if "%(dias)s" in sql else None)
+            return _cur.fetchone() if um else _cur.fetchall()
+
+        geral = q(f"""
+            SELECT count(*) AS partidas,
+                   count(*) FILTER (WHERE resultado = 'vitoria') AS vitorias,
+                   count(*) FILTER (WHERE resultado = 'derrota') AS derrotas,
+                   count(*) FILTER (WHERE resultado = 'empate') AS empates,
+                   round(avg(precisao), 1) AS precisao,
+                   round(avg(erros_graves), 1) AS graves_por_partida
+            FROM partidas p WHERE {periodo}""", um=True)
+        por_cor = q(f"""
+            SELECT cor, count(*) AS n, round(100 * avg((resultado = 'vitoria')::int)) AS vit,
+                   round(avg(precisao), 1) AS prec
+            FROM partidas p WHERE {periodo} GROUP BY cor""")
+        rating_atual = q("SELECT meu_rating, data FROM partidas p WHERE ritmo = 'blitz' ORDER BY data DESC LIMIT 1", um=True)
+        rating_inicio = q(f"SELECT meu_rating FROM partidas p WHERE ritmo = 'blitz' AND {periodo} ORDER BY data ASC LIMIT 1", um=True)
+        por_dia = q(f"""
+            SELECT (p.data AT TIME ZONE 'America/Sao_Paulo')::date AS dia, count(*) AS n,
+                   round(avg(precisao), 1) AS prec, round(100 * avg((resultado = 'vitoria')::int)) AS vit
+            FROM partidas p WHERE {periodo} GROUP BY 1 ORDER BY 1""")
+        fases = q(f"""
+            SELECT l.fase, round(avg(l.precisao), 1) AS prec,
+                   count(*) FILTER (WHERE l.tipo = 'erro grave') AS graves, count(*) AS lances
+            FROM lances l JOIN partidas p ON p.url = l.partida_url WHERE {periodo} GROUP BY 1""")
+        relogio = q(f"""
+            SELECT l.pouco_tempo, count(*) AS lances, count(*) FILTER (WHERE l.tipo = 'erro grave') AS graves
+            FROM lances l JOIN partidas p ON p.url = l.partida_url WHERE {periodo} GROUP BY 1""")
+        tilt = q(f"""
+            WITH o AS (SELECT resultado, lag(resultado) OVER (ORDER BY data) AS ant,
+                              lag(resultado, 2) OVER (ORDER BY data) AS ant2
+                       FROM partidas p WHERE {periodo})
+            SELECT count(*) FILTER (WHERE ant = 'vitoria') AS n_vitoria,
+                   round(100 * avg((resultado = 'vitoria')::int) FILTER (WHERE ant = 'vitoria')) AS vit_vitoria,
+                   count(*) FILTER (WHERE ant = 'derrota') AS n_derrota,
+                   round(100 * avg((resultado = 'vitoria')::int) FILTER (WHERE ant = 'derrota')) AS vit_derrota,
+                   count(*) FILTER (WHERE ant = 'derrota' AND ant2 = 'derrota') AS n_2derrotas,
+                   round(100 * avg((resultado = 'vitoria')::int)
+                         FILTER (WHERE ant = 'derrota' AND ant2 = 'derrota')) AS vit_2derrotas
+            FROM o""", um=True)
+        horario = q(f"""
+            SELECT faixa, ordem, count(*) AS n, round(100 * avg((resultado = 'vitoria')::int)) AS vit,
+                   round(avg(precisao), 1) AS prec
+            FROM (SELECT CASE WHEN h < 6 THEN 'Madrugada' WHEN h < 12 THEN 'Manhã'
+                              WHEN h < 18 THEN 'Tarde' ELSE 'Noite' END AS faixa,
+                         CASE WHEN h < 6 THEN 1 WHEN h < 12 THEN 2 WHEN h < 18 THEN 3 ELSE 4 END AS ordem,
+                         resultado, precisao
+                  FROM (SELECT extract(hour FROM p.data AT TIME ZONE 'America/Sao_Paulo') AS h,
+                               resultado, precisao FROM partidas p WHERE {periodo}) x) y
+            GROUP BY faixa, ordem ORDER BY ordem""")
+        piores = q(f"""
+            SELECT e.lance_jogado, e.melhor_lance, e.fase, e.perda, e.lance_n, e.relogio,
+                   p.url, p.data, p.cor, p.adversario, p.abertura_familia
+            FROM erros e JOIN partidas p ON p.url = e.partida_url
+            WHERE {periodo} ORDER BY e.perda DESC LIMIT 5""")
+        aberturas = q(f"""
+            SELECT abertura_familia AS familia, cor, count(*) AS n,
+                   round(100 * avg((resultado = 'vitoria')::int)) AS vit, round(avg(precisao), 1) AS prec,
+                   round(avg(erros_graves), 1) AS graves
+            FROM partidas p WHERE {periodo} GROUP BY 1, 2 ORDER BY 3 DESC""")
+        treino = q("""
+            SELECT count(*) AS tentativas, count(*) FILTER (WHERE acertou) AS acertos,
+                   count(DISTINCT erro_id) AS puzzles FROM tentativas""", um=True)
+    return {"dias": dias, "geral": geral, "por_cor": por_cor, "rating_atual": rating_atual,
+            "rating_inicio": rating_inicio, "por_dia": por_dia, "fases": fases, "relogio": relogio,
+            "tilt": tilt, "horario": horario, "piores": piores, "aberturas": aberturas, "treino": treino}
 
 
 # ---------------- Armadilhas ----------------
@@ -210,6 +285,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-cache")
                 self.end_headers()
                 self.wfile.write(corpo)
+            elif caminho == "/api/painel":
+                try:
+                    dias = int(self.path.split("dias=")[1].split("&")[0]) if "dias=" in self.path else 7
+                except ValueError:
+                    dias = 7
+                self._json(painel(max(1, min(dias, 3650))))
             elif caminho == "/api/armadilhas":
                 self._json(lista_armadilhas())
             elif caminho.startswith("/api/armadilhas/"):
