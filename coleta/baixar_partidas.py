@@ -1,8 +1,8 @@
 """
 Philidor - Etapa 1: baixar as partidas da última semana
-Chess.com (ackerman) + Lichess (Ackerman)
+Chess.com (acckerman) + Lichess (Acckerman)
 
-Como rodar (na pasta do projeto):  python coleta/baixar_partidas.py
+Como rodar (na pasta do projeto):  py coleta/baixar_partidas.py
 Resultado:   dados/partidas_semana.json + um resumo na tela
 Não precisa instalar nada: usa só o que já vem com o Python.
 """
@@ -14,8 +14,8 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-USUARIO_CHESSCOM = "ackerman"
-USUARIO_LICHESS = "Ackerman"
+USUARIO_CHESSCOM = "acckerman"
+USUARIO_LICHESS = "Acckerman"
 DIAS = 7
 PASTA_DADOS = Path(__file__).resolve().parent.parent / "dados"
 
@@ -141,6 +141,7 @@ def resumo(partidas):
     for site in ("chess.com", "lichess"):
         ps = [p for p in partidas if p["site"] == site]
         if not ps:
+            print(f"\n{site}: nenhuma partida encontrada (confira o nome de usuário)")
             continue
         v = sum(p["resultado"] == "vitoria" for p in ps)
         d = sum(p["resultado"] == "derrota" for p in ps)

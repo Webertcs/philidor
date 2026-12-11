@@ -25,7 +25,7 @@ cd philidor
 git pull
 
 # etapa 1: baixar as partidas da última semana
-python coleta/baixar_partidas.py
+py coleta/baixar_partidas.py
 ```
 
 O resumo aparece no terminal e as partidas ficam salvas em `dados/partidas_semana.json`.
@@ -41,5 +41,5 @@ philidor/
 
 ## Contas
 
-- Chess.com: `ackerman`
-- Lichess: `Ackerman`
+- Chess.com: `acckerman`
+- Lichess: `Acckerman`
