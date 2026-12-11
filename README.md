@@ -2,11 +2,11 @@
 
 Treinador pessoal de xadrez que transforma seus erros em treino.
 
-O Philidor puxa suas partidas do **Chess.com** e do **Lichess**, analisa com o **Stockfish** e mostra onde você perde pontos: fase da partida, aberturas, tempo no relógio e os tipos de erro mais comuns. Depois cria puzzles com as posições onde **você** errou.
+O Philidor puxa suas partidas do **Chess.com**, analisa com o **Stockfish** e mostra onde você perde pontos: fase da partida, aberturas, tempo no relógio e os tipos de erro mais comuns. Depois cria puzzles com as posições onde **você** errou.
 
 ## Etapas
 
-- [x] **1. Coleta**: baixar as partidas da última semana dos dois sites
+- [x] **1. Coleta**: baixar as partidas da última semana do Chess.com
 - [ ] **2. Análise**: Stockfish lance a lance (erros, precisão, fase, relógio)
 - [ ] **3. Banco de dados**: salvar tudo no Supabase
 - [ ] **4. Telas**: Início, Meus erros, Aberturas, Treino, Partida analisada, Treino de abertura
@@ -42,4 +42,4 @@ philidor/
 ## Contas
 
 - Chess.com: `acckerman`
-- Lichess: `Acckerman`
+- Lichess: `Acckerman` (desligado por enquanto; para ligar, `USAR_LICHESS = True` no script)

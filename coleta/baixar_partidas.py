@@ -1,6 +1,6 @@
 """
 Philidor - Etapa 1: baixar as partidas da última semana
-Chess.com (acckerman) + Lichess (Acckerman)
+Chess.com (acckerman). Lichess fica desligado (USAR_LICHESS)
 
 Como rodar (na pasta do projeto):  py coleta/baixar_partidas.py
 Resultado:   dados/partidas_semana.json + um resumo na tela
@@ -16,6 +16,7 @@ from pathlib import Path
 
 USUARIO_CHESSCOM = "acckerman"
 USUARIO_LICHESS = "Acckerman"
+USAR_LICHESS = False  # mude para True se quiser incluir o Lichess
 DIAS = 7
 PASTA_DADOS = Path(__file__).resolve().parent.parent / "dados"
 
@@ -138,7 +139,7 @@ def partidas_lichess():
 # ---------------- Resumo ----------------
 def resumo(partidas):
     print(f"\n=== Última semana: {len(partidas)} partidas ===")
-    for site in ("chess.com", "lichess"):
+    for site in ("chess.com", "lichess") if USAR_LICHESS else ("chess.com",):
         ps = [p for p in partidas if p["site"] == site]
         if not ps:
             print(f"\n{site}: nenhuma partida encontrada (confira o nome de usuário)")
@@ -176,8 +177,9 @@ if __name__ == "__main__":
     print(f"Baixando partidas de {inicio:%d/%m} até {agora:%d/%m}...")
     print("- Chess.com")
     todas = partidas_chesscom()
-    print("- Lichess")
-    todas += partidas_lichess()
+    if USAR_LICHESS:
+        print("- Lichess")
+        todas += partidas_lichess()
     todas.sort(key=lambda p: p["data"], reverse=True)
 
     PASTA_DADOS.mkdir(exist_ok=True)
