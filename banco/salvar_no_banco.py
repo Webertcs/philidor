@@ -110,6 +110,8 @@ def main():
 
     brutas = {p["url"]: p for p in json.loads(arq_partidas.read_text(encoding="utf-8"))}
     analises = json.loads(arq_analise.read_text(encoding="utf-8"))
+    if not analises:
+        print("Nenhuma partida nova para salvar.")
     novos_puzzles = 0
 
     with psycopg.connect(url_banco) as con, con.cursor() as cur:

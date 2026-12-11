@@ -16,6 +16,7 @@ import io
 import json
 import math
 import os
+import shutil
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -54,6 +55,9 @@ def achar_stockfish():
     caminho = os.environ.get("STOCKFISH")
     if caminho and Path(caminho).exists():
         return caminho
+    no_sistema = shutil.which("stockfish")
+    if no_sistema:
+        return no_sistema
     pasta = RAIZ / "engine"
     if pasta.exists():
         candidatos = sorted(pasta.glob("**/stockfish*.exe")) or sorted(
@@ -267,6 +271,26 @@ def relatorio(analises):
         print(f"     {e['url']}")
 
 
+# ---------------- Partidas que já estão no banco ----------------
+def urls_no_banco():
+    """Partidas já analisadas e salvas no Neon, para não analisar de novo (usado na atualização automática)."""
+    url = os.environ.get("DATABASE_URL")
+    if not url and (RAIZ / ".env").exists():
+        for linha in (RAIZ / ".env").read_text(encoding="utf-8").splitlines():
+            if linha.strip().startswith("DATABASE_URL="):
+                url = linha.split("=", 1)[1].strip().strip('"').strip("'")
+    if not url:
+        return set()
+    try:
+        import psycopg
+        with psycopg.connect(url) as con, con.cursor() as cur:
+            cur.execute("SELECT url FROM partidas WHERE data >= now() - interval '30 days'")
+            return {r[0] for r in cur.fetchall()}
+    except Exception as e:
+        print(f"(não consegui consultar o banco, vou analisar tudo: {e})")
+        return set()
+
+
 # ---------------- Principal ----------------
 def main():
     if not ENTRADA.exists():
@@ -275,7 +299,8 @@ def main():
     partidas = [p for p in json.loads(ENTRADA.read_text(encoding="utf-8"))
                 if p.get("ritmo") in RITMOS and p.get("pgn")]
     cache = json.loads(CACHE.read_text(encoding="utf-8")) if CACHE.exists() else {}
-    faltam = [p for p in partidas if p["url"] not in cache]
+    no_banco = urls_no_banco()
+    faltam = [p for p in partidas if p["url"] not in cache and p["url"] not in no_banco]
     print(f"{len(partidas)} partidas de {', '.join(RITMOS)} | "
           f"{len(partidas) - len(faltam)} já analisadas | {len(faltam)} para analisar")
 
@@ -300,9 +325,10 @@ def main():
             engine.quit()
 
     analises = [cache[p["url"]] for p in partidas if p["url"] in cache]
-    if not analises:
-        return
     SAIDA.write_text(json.dumps(analises, ensure_ascii=False, indent=2), encoding="utf-8")
+    if not analises:
+        print("Nenhuma partida nova para analisar.")
+        return
     relatorio(analises)
     print(f"\nSalvo em {SAIDA}")
 
