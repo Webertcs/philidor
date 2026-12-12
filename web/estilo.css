@@ -180,9 +180,23 @@ img.fantasma { object-fit: contain; }
 
 /* Aberturas e finais */
 .destaque-rep { display: flex; align-items: center; justify-content: space-between; gap: 14px; border-color: rgba(232, 184, 74, .45); }
-.grupo-titulo { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap;
-  margin: 12px 2px 0; font: 700 15px 'Space Grotesk', sans-serif; color: var(--dourado); }
-.grupo-titulo > span:last-child { font: 600 12px Inter, sans-serif; }
+.grupo-titulo { grid-column: 1 / -1; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  margin: 8px 0 0; padding: 10px 14px; min-height: 48px; text-align: left; cursor: pointer; border-radius: 12px;
+  background: var(--card); border: 1px solid var(--borda); color: var(--dourado); font: 700 15px 'Space Grotesk', sans-serif; }
+.grupo-titulo:hover { border-color: #3A4050; }
+.grupo-titulo .esq { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.grupo-titulo .esq > span { overflow-wrap: anywhere; }
+.grupo-titulo .seta { flex: none; color: var(--suave); transition: transform .15s; }
+.grupo-titulo[aria-expanded="true"] .seta { transform: rotate(90deg); }
+.grupo-titulo .dir { flex: none; text-align: right; font: 600 12px Inter, sans-serif; color: var(--suave); line-height: 1.35; }
+.grupo-titulo .sub { font-weight: 500; }
+.busca-linha { display: flex; gap: 8px; margin: 12px 0 0; }
+.busca-linha input { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--borda);
+  background: var(--card); color: var(--texto); font: 500 15px Inter, sans-serif; }
+.busca-linha input::placeholder { color: var(--suave); }
+.busca-linha input:focus { outline: none; border-color: var(--dourado); }
+.busca-linha button { flex: none; padding: 0 16px; min-height: 46px; }
+.vazio-busca { grid-column: 1 / -1; padding: 18px 4px; color: var(--suave); }
 .card.nota { border-left: 3px solid var(--dourado); font-size: 14px; line-height: 1.45; }
 @media (max-width: 979px) {
   #menu .abas { overflow-x: auto; scrollbar-width: none; }

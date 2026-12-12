@@ -31,6 +31,10 @@
       </div>
       <button class="acao principal" id="btnRep" style="flex:none;padding:0 22px">Começar</button>
     </div>
+    <div class="busca-linha">
+      <input id="busca" type="search" placeholder="Buscar: london, colle, gambito..." autocomplete="off" aria-label="Buscar abertura">
+      <button class="acao" id="btnTodos" type="button">Abrir tudo</button>
+    </div>
     <div class="abas" id="filtros" style="margin:12px 0">
       <a href="#" data-f="todas" class="ativa">Todas</a>
       <a href="#" data-f="brancas">De brancas</a>
@@ -81,7 +85,9 @@
 <script src="/comum.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-let TODAS = null, LISTA = [], filtro = 'todas', NUMEROS = {};
+let TODAS = null, LISTA = [], filtro = 'todas', NUMEROS = {}, termo = '';
+const abertos = new Set();   // grupos abertos (lado|grupo); a lista começa toda recolhida
+const GENERICAS = ['Queens Pawn Opening', 'Indian Game', 'Kings Pawn Opening'];   // famílias amplas demais para mostrar números
 let A = null, emRepertorio = false;
 let pos = [], i = 0, modo = null, erros = 0, selecionada = null, marcas = {}, token = 0;
 
@@ -100,10 +106,6 @@ async function carregarDados() {
 async function carregarLista() {
   try { await carregarDados(); }
   catch (e) { $('lista').innerHTML = '<div class="card">Não consegui carregar as aberturas.</div>'; return; }
-  const dominadas = LISTA.filter(a => a.sem_erro > 0).length;
-  $('resumoLista').textContent = `${LISTA.length} linhas · ${dominadas} dominadas`;
-  const prox = proximaDoRepertorio();
-  $('repTexto').innerHTML = prox ? `Próxima: <b>${prox.nome}</b>` : 'Tudo em dia!';
   mostrarLista();
   try {   // números das suas partidas em cada abertura (todas as partidas)
     periodo = 3650;
@@ -116,41 +118,90 @@ async function carregarLista() {
 
 // Ordem do repertório: nunca treinadas, depois as que ainda não saíram sem erro, depois as mais antigas
 function proximaDoRepertorio(excluir) {
-  const cands = LISTA.filter(a => a.id !== excluir);
+  const cands = LISTA.filter(a => a.id !== excluir && (filtro === 'todas' || a.lado === filtro));
   const peso = (a) => a.tentativas === 0 ? 0 : a.sem_erro === 0 ? 1 : 2;
   cands.sort((x, y) => peso(x) - peso(y)
     || (peso(x) === 0 ? x.ordem - y.ordem : (x.ultima || '').localeCompare(y.ultima || '')));
   return cands[0] || null;
 }
 
+const semAcento = (t) => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 function mostrarLista() {
-  const itens = LISTA.filter(a => filtro === 'todas' || a.lado === filtro);
-  $('lista').innerHTML = '';
-  let grupo = null;
+  const q = semAcento(termo).trim();
+  const doLado = LISTA.filter(a => filtro === 'todas' || a.lado === filtro);
+  const dominadas = doLado.filter(a => a.sem_erro > 0).length;
+  const nomeLado = filtro === 'brancas' ? ' de brancas' : filtro === 'pretas' ? ' de pretas' : '';
+  $('resumoLista').textContent = `${doLado.length} linhas${nomeLado} · ${dominadas} dominadas`;
+  const prox = proximaDoRepertorio();
+  $('repTexto').innerHTML = prox ? `Próxima${nomeLado ? nomeLado : ''}: <b>${prox.nome}</b>` : 'Tudo em dia!';
+
+  const itens = doLado.filter(a => !q || semAcento(`${a.nome} ${a.grupo} ${a.resumo}`).includes(q));
+  const lista = $('lista');
+  lista.innerHTML = '';
+  if (!itens.length) { lista.innerHTML = '<div class="vazio-busca">Nenhuma abertura encontrada com esse nome.</div>'; $('btnTodos').hidden = true; return; }
+  $('btnTodos').hidden = !!q;
+
+  // agrupa mantendo a ordem do arquivo
+  const grupos = [];
   for (const a of itens) {
-    if (a.grupo !== grupo) {
-      grupo = a.grupo;
-      const h = document.createElement('div');
-      h.className = 'grupo-titulo';
-      const n = NUMEROS[(a.lado === 'brancas' ? 'brancas' : 'pretas') + '|' + a.familia];
-      const num = n ? `<span style="color:${corDe(+n.vit, 55, 45)}">${n.n} partidas · ${n.vit}% de vitórias</span>` : '<span></span>';
-      h.innerHTML = `<span>${grupo} <span class="sub">· de ${a.lado}</span></span>${num}`;
-      $('lista').appendChild(h);
-    }
-    const b = document.createElement('button');
-    b.className = 'card item';
-    const status = a.sem_erro > 0 ? '<span class="tag ok">dominada</span>'
-                 : a.tentativas > 0 ? `<span class="tag">${a.tentativas}x praticada</span>` : '<span class="tag">nova</span>';
-    b.innerHTML = `<div>
-        <div class="nome">${a.nome}</div>
-        <div class="sub">${a.resumo}</div>
-        <div class="tags" style="margin:6px 0 0"><span class="tag">${Math.ceil(a.passos.length / 2)} lances</span>${status}</div>
-      </div>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--suave)"><path d="M9 5l7 7-7 7"></path></svg>`;
-    b.onclick = () => { emRepertorio = false; location.hash = a.id; };
-    $('lista').appendChild(b);
+    const chave = a.lado + '|' + a.grupo;
+    let g = grupos.find(x => x.chave === chave);
+    if (!g) { g = { chave, nome: a.grupo, lado: a.lado, itens: [] }; grupos.push(g); }
+    g.itens.push(a);
+  }
+  const todosAbertos = grupos.every(g => abertos.has(g.chave));
+  $('btnTodos').textContent = todosAbertos ? 'Fechar tudo' : 'Abrir tudo';
+
+  for (const g of grupos) {
+    const aberto = !!q || abertos.has(g.chave);
+    const familias = new Set(g.itens.map(a => a.familia));
+    const n = familias.size === 1 && !GENERICAS.includes(g.itens[0].familia)
+      ? NUMEROS[g.lado + '|' + g.itens[0].familia] : null;
+    const dom = g.itens.filter(a => a.sem_erro > 0).length;
+    const numeros = n ? `<br><span style="color:${corDe(+n.vit, 55, 45)}">${n.n} partidas suas · ${n.vit}% de vitórias</span>` : '';
+    const h = document.createElement('button');
+    h.type = 'button';
+    h.className = 'grupo-titulo';
+    h.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+    h.innerHTML = `<span class="esq">
+        <svg class="seta" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>
+        <span>${g.nome} <span class="sub">· de ${g.lado}</span></span></span>
+      <span class="dir">${g.itens.length} ${g.itens.length === 1 ? 'linha' : 'linhas'} · ${dom} ${dom === 1 ? 'dominada' : 'dominadas'}${numeros}</span>`;
+    h.onclick = () => {
+      if (q) return;
+      abertos.has(g.chave) ? abertos.delete(g.chave) : abertos.add(g.chave);
+      mostrarLista();
+    };
+    lista.appendChild(h);
+    if (!aberto) continue;
+    for (const a of g.itens) lista.appendChild(cartaoLinha(a));
   }
 }
+
+function cartaoLinha(a) {
+  const b = document.createElement('button');
+  b.className = 'card item';
+  const status = a.sem_erro > 0 ? '<span class="tag ok">dominada</span>'
+               : a.tentativas > 0 ? `<span class="tag">${a.tentativas}x praticada</span>` : '<span class="tag">nova</span>';
+  b.innerHTML = `<div>
+      <div class="nome">${a.nome}</div>
+      <div class="sub">${a.resumo}</div>
+      <div class="tags" style="margin:6px 0 0"><span class="tag">${Math.ceil(a.passos.length / 2)} lances</span>${status}</div>
+    </div>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--suave)"><path d="M9 5l7 7-7 7"></path></svg>`;
+  b.onclick = () => { emRepertorio = false; location.hash = a.id; };
+  return b;
+}
+
+$('busca').addEventListener('input', (e) => { termo = e.target.value; mostrarLista(); });
+$('btnTodos').onclick = () => {
+  const doLado = LISTA.filter(a => filtro === 'todas' || a.lado === filtro);
+  const chaves = [...new Set(doLado.map(a => a.lado + '|' + a.grupo))];
+  if (chaves.every(c => abertos.has(c))) chaves.forEach(c => abertos.delete(c));
+  else chaves.forEach(c => abertos.add(c));
+  mostrarLista();
+};
 
 $('filtros').querySelectorAll('a').forEach(a => a.onclick = (e) => {
   e.preventDefault(); filtro = a.dataset.f;
@@ -173,6 +224,7 @@ async function abrir(id) {
   A = (LISTA.length ? LISTA : (TODAS || [])).find(a => a.id === id) || null;
   if (!A) { location.hash = ''; return; }
   $('vLista').hidden = true; $('vDetalhe').hidden = false;
+  abertos.add(A.lado + '|' + A.grupo);
   $('dNome').textContent = A.nome;
   $('dAbertura').textContent = `${A.grupo} · você joga de ${A.lado}`;
   $('dTexto').innerHTML = A.resumo;
