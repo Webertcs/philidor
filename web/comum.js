@@ -100,7 +100,7 @@ function montarMenu(ativa) {
   if (!document.querySelector('.lateral')) {
     const lado = document.createElement('aside');
     lado.className = 'lateral';
-    lado.innerHTML = `<a href="/" class="logo" aria-label="Philidor"><svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ouroMenu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6DA8A"/><stop offset="1" stop-color="#A9781F"/></linearGradient></defs><path d="${CAVALO_PATH}" fill="url(#ouroMenu)" fill-rule="evenodd"/></svg></a>` +
+    lado.innerHTML = `<a href="/" class="logo" aria-label="Philidor"><img src="/img/cavalo-logo.png" width="56" height="56" alt="Philidor"></a>` +
       abas.map(([href, nome]) => `<a href="${href}" class="${nome === ativa ? 'ativa' : ''}"${nome === ativa ? ' aria-current="page"' : ''}>
         <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES_MENU[nome]}</svg>${nome}</a>`).join('');
     document.body.prepend(lado);
