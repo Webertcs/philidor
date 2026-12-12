@@ -47,7 +47,9 @@ function grafico(dias) {
   if (dias.length < 2) return '<div class="rot">Poucos dias para desenhar o gráfico.</div>';
   const vals = dias.map(d => +d.prec);
   const min = Math.min(...vals) - 2, max = Math.max(...vals) + 2;
-  const L = 320, A = 80;
+  // largura real do card, altura fixa (no PC o gráfico não fica gigante)
+  const larg = (document.querySelector('main') || document.body).clientWidth;
+  const L = Math.max(300, Math.min(larg - 70, 1100)), A = larg >= 900 ? 150 : 90;
   const pts = vals.map((v, k) => [k * L / (vals.length - 1), A - (v - min) / (max - min) * A]);
   const ultimo = pts[pts.length - 1];
   const rotulos = dias.length <= 8 ? dias : dias.filter((_, k) => k % Math.ceil(dias.length / 7) === 0);
