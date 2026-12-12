@@ -31,6 +31,16 @@
   to = "/aberturas.html"
   status = 200
 
+[[redirects]]
+  from = "/finais"
+  to = "/finais.html"
+  status = 200
+
+[[redirects]]
+  from = "/numeros"
+  to = "/numeros.html"
+  status = 200
+
 # O servidor local (web/servidor.py) não vai para o site
 [[headers]]
   for = "/*"

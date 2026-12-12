@@ -26,3 +26,4 @@ node_modules/
 
 # Gerado na hora (servidor local e publicação)
 web/dados_armadilhas.json
+web/dados_aberturas.json

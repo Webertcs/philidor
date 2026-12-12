@@ -41,9 +41,13 @@ ARQUIVOS = {  # endereço -> (arquivo, tipo)
     "/armadilhas": ("armadilhas.html", "text/html"),
     "/erros": ("erros.html", "text/html"),
     "/aberturas": ("aberturas.html", "text/html"),
+    "/finais": ("finais.html", "text/html"),
+    "/numeros": ("numeros.html", "text/html"),
     "/comum.js": ("comum.js", "text/javascript"),
     "/estilo.css": ("estilo.css", "text/css"),
     "/dados_armadilhas.json": ("dados_armadilhas.json", "application/json"),
+    "/dados_aberturas.json": ("dados_aberturas.json", "application/json"),
+    "/finais.json": ("finais.json", "application/json"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
 }
 TIPOS = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
@@ -243,7 +247,7 @@ def painel(dias):
 
 # ---------------- Armadilhas ----------------
 def progresso_armadilhas():
-    return consultar("SELECT id, tentativas, sem_erro FROM armadilhas_progresso")
+    return consultar("SELECT id, tentativas, sem_erro, ultima FROM armadilhas_progresso")
 
 
 def salvar_progresso(id_, sem_erro):

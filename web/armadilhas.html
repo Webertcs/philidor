@@ -20,14 +20,13 @@
   <section id="vLista">
     <header style="margin-bottom:12px">
       <div>
-        <h1>Armadilhas e linhas</h1>
-        <div class="sub" id="resumoLista">Aprenda armadilhas clássicas e as linhas da Francesa jogando os lances.</div>
+        <h1>Armadilhas</h1>
+        <div class="sub" id="resumoLista">Aprenda armadilhas clássicas jogando os lances. As linhas de abertura ficam na aba Aberturas.</div>
       </div>
     </header>
     <div class="abas" id="filtros" style="margin-bottom:12px">
       <a href="#" data-f="todas" class="ativa">Todas</a>
       <a href="#" data-f="armadilha">Armadilhas</a>
-      <a href="#" data-f="francesa">Francesa</a>
       <a href="#" data-f="brancas">Brancas</a>
       <a href="#" data-f="pretas">Pretas</a>
     </div>
@@ -91,7 +90,7 @@ async function carregarLista() {
   LISTA = TODAS.map(a => ({ ...a, tentativas: +(porId[a.id] || {}).tentativas || 0, sem_erro: +(porId[a.id] || {}).sem_erro || 0 }));
   const dominadas = LISTA.filter(a => a.sem_erro > 0).length;
   const nArm = LISTA.filter(a => a.tipo !== 'linha').length;
-  $('resumoLista').textContent = `${nArm} armadilhas · ${LISTA.length - nArm} linhas · ${dominadas} dominadas`;
+  $('resumoLista').textContent = `${nArm} armadilhas · ${dominadas} dominadas`;
   mostrarLista();
 }
 

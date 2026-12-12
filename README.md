@@ -9,7 +9,7 @@ O Philidor puxa suas partidas do **Chess.com**, analisa com o **Stockfish** e mo
 - [x] **1. Coleta**: baixar as partidas da última semana do Chess.com
 - [x] **2. Análise**: Stockfish lance a lance (precisão, erros por fase, relógio, tilt, horário)
 - [x] **3. Banco de dados**: salvar tudo no Neon (projeto `philidor`)
-- [x] **4. Telas (versão local)**: Início, Treino, Armadilhas, Erros e Aberturas · falta: Partida analisada e Treino de abertura
+- [x] **4. Telas**: Início, Treino, Aberturas (repertório comentado), Finais (contra a tabela de finais), Armadilhas, Erros · falta: Partida analisada
 - [x] **5. Puzzles** com repetição espaçada, **armadilhas** e **linhas da Defesa Francesa**
 - [x] **6. Publicação** no Netlify (app no celular) e **atualização automática** pelo GitHub Actions
 
@@ -81,7 +81,7 @@ Pode rodar sempre que quiser: partidas repetidas são atualizadas, e cada erro n
 py web/servidor.py
 ```
 
-Abre sozinho em http://localhost:8000. Abas: **Início** (resumo e evolução), **Treino** (puzzles dos seus erros), **Armadilhas** (clássicas para assistir e praticar; lista em `web/armadilhas.json`), **Erros** (fases, relógio, tilt, horário, piores lances) e **Aberturas** (aproveitamento por abertura e cor). Período: 7 dias, 30 dias ou tudo. Clique na peça e depois na casa de destino. Errou: o puzzle volta amanhã. Acertou de primeira: volta em 3, 6, 12... dias. Para parar: Ctrl+C.
+Abre sozinho em http://localhost:8000. Abas: **Início** (resumo e evolução), **Treino** (puzzles dos seus erros), **Aberturas** (o repertório linha por linha, com as ideias de cada lance; lista em `web/aberturas.json`; os números por abertura ficam em `/numeros`), **Finais** (posições em `web/finais.json`; o adversário joga com a tabela de finais do Lichess, precisa de internet), **Armadilhas** (clássicas para assistir e praticar; lista em `web/armadilhas.json`) e **Erros** (fases, relógio, tilt, horário, piores lances). Período: 7 dias, 30 dias ou tudo. Para mover: clique na peça e na casa, ou arraste. Errou: o puzzle volta amanhã. Acertou de primeira: volta em 3, 6, 12... dias. Para parar: Ctrl+C.
 
 ### Rotina para atualizar
 

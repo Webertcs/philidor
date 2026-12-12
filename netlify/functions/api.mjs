@@ -98,7 +98,7 @@ export default async (req) => {
         return json(await painel(dias));
       }
       if (rota === '/api/armadilhas/progresso')
-        return json(await sql.query('SELECT id, tentativas, sem_erro FROM armadilhas_progresso'));
+        return json(await sql.query('SELECT id, tentativas, sem_erro, ultima FROM armadilhas_progresso'));
     }
     if (req.method === 'POST') {
       const d = await req.json().catch(() => ({}));

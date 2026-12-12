@@ -89,11 +89,13 @@ const ICONES_MENU = {
   'Armadilhas': '<path d="M12 3l9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/>',
   'Erros': '<path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18v.01"/>',
   'Aberturas': '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 8h6"/>',
+  'Finais': '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
 };
 const CAVALO_PATH = 'M22 86 H78 V94 H22 Z M28 80 H72 V86 H28 Z M30 80 C30 68 36 62 44 56 L40 52 C34 54 28 54 24 48 L22 44 L40 26 L42 14 L50 20 C68 22 78 38 76 58 L72 80 Z M54 30 A3.5 3.5 0 1 1 53.9 30 Z';
 
 function montarMenu(ativa) {
-  const abas = [['/', 'Início'], ['/treino', 'Treino'], ['/armadilhas', 'Armadilhas'], ['/erros', 'Erros'], ['/aberturas', 'Aberturas']];
+  const abas = [['/', 'Início'], ['/treino', 'Treino'], ['/aberturas', 'Aberturas'], ['/finais', 'Finais'],
+                ['/armadilhas', 'Armadilhas'], ['/erros', 'Erros']];
   // Barra lateral (aparece só em tela larga)
   if (!document.querySelector('.lateral')) {
     const lado = document.createElement('aside');
@@ -109,6 +111,7 @@ function montarMenu(ativa) {
   nav.className = 'abas';
   nav.innerHTML = abas.map(([href, nome]) =>
     `<a href="${href}" class="${nome === ativa ? 'ativa' : ''}">${nome}</a>`).join('');
+  setTimeout(() => { const a = nav.querySelector('.ativa'); if (a && nav.scrollWidth > nav.clientWidth) a.scrollIntoView({ inline: 'center', block: 'nearest' }); }, 0);
   return nav;
 }
 
@@ -249,8 +252,94 @@ function desenharTabuleiro(el, pos, opts = {}) {
     }
   }
   el._pretas = !!opts.pretas;
+  el._opts = opts;
   _prepararSetas(el);
+  _prepararArrasto(el);
   _desenharSetas(el);
+}
+
+// ---------------- Arrastar peças ----------------
+// Funciona junto com o clique: arrastar = clicar na peça + clicar na casa de destino.
+// Assim cada página só precisa do aoClicar, e as regras (lance certo, errado, ilegal) continuam as mesmas.
+function _prepararArrasto(el) {
+  if (el._arrastoPreparado) return;
+  el._arrastoPreparado = true;
+  let ini = null, fantasma = null, sobre = null;
+  const casaNoPonto = (x, y) => {
+    const alvo = document.elementFromPoint(x, y);
+    const b = alvo && alvo.closest && alvo.closest('[data-casa]');
+    return b && el.contains(b) ? b.dataset.casa : null;
+  };
+  const marcarSobre = (sq) => {
+    if (sobre === sq) return;
+    el.querySelectorAll('.sobre').forEach(b => b.classList.remove('sobre'));
+    sobre = sq;
+    if (sq) { const b = el.querySelector(`[data-casa="${sq}"]`); if (b) b.classList.add('sobre'); }
+  };
+  const esconderOrigem = () => {
+    const b = ini && el.querySelector(`[data-casa="${ini.casa}"]`);
+    if (b) b.classList.add('origem-arrasto');
+  };
+  const acabar = () => {
+    if (fantasma) fantasma.remove();
+    fantasma = null; marcarSobre(null);
+    el.querySelectorAll('.origem-arrasto').forEach(b => b.classList.remove('origem-arrasto'));
+    ini = null;
+    window.removeEventListener('pointermove', mover);
+    window.removeEventListener('pointerup', soltar);
+    window.removeEventListener('pointercancel', cancelar);
+  };
+  const mover = (e) => {
+    if (!ini || e.pointerId !== ini.id) return;
+    if (!fantasma) {
+      if (Math.hypot(e.clientX - ini.x, e.clientY - ini.y) < 6) return;  // ainda é um clique
+      const opts = el._opts || {};
+      if (opts.selecionada !== ini.casa && opts.aoClicar) opts.aoClicar(ini.casa);  // seleciona (mostra as casas)
+      if ((el._opts || {}).selecionada !== ini.casa) {   // não era peça sua: vira um clique comum
+        el._ignorarClique = true;
+        window.addEventListener('pointerup', () => setTimeout(() => { el._ignorarClique = false; }, 0), { once: true });
+        acabar(); return;
+      }
+      const b = el.querySelector(`[data-casa="${ini.casa}"]`);
+      const peca = b && b.querySelector('.peca-img, .branca, .preta');
+      if (!peca) { acabar(); return; }
+      const tam = b.getBoundingClientRect().width;
+      fantasma = peca.cloneNode(true);
+      fantasma.classList.add('fantasma');
+      Object.assign(fantasma.style, { width: tam + 'px', height: tam + 'px', fontSize: getComputedStyle(b).fontSize });
+      document.body.appendChild(fantasma);
+      esconderOrigem();
+    }
+    const tam = parseFloat(fantasma.style.width);
+    fantasma.style.transform = `translate(${e.clientX - tam / 2}px, ${e.clientY - tam / 2}px) scale(1.12)`;
+    marcarSobre(casaNoPonto(e.clientX, e.clientY));
+    esconderOrigem();
+    e.preventDefault();
+  };
+  const soltar = (e) => {
+    if (!ini || e.pointerId !== ini.id) return;
+    const arrastou = !!fantasma, de = ini.casa;
+    const para = arrastou ? casaNoPonto(e.clientX, e.clientY) : null;
+    acabar();
+    if (!arrastou) return;                   // foi só um clique: o onclick da casa cuida
+    el._ignorarClique = true;                // o navegador ainda manda um "click" depois do arrasto
+    setTimeout(() => { el._ignorarClique = false; }, 0);
+    const opts = el._opts || {};
+    if (para && para !== de && opts.aoClicar) opts.aoClicar(para);   // solto na mesma casa: continua selecionada
+  };
+  const cancelar = () => acabar();
+  el.addEventListener('click', (e) => {
+    if (el._ignorarClique) { e.stopPropagation(); e.preventDefault(); el._ignorarClique = false; }
+  }, true);
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !(el._opts && el._opts.aoClicar)) return;
+    const b = e.target.closest && e.target.closest('[data-casa]');
+    if (!b || !b.querySelector('.peca-img, .branca, .preta')) return;
+    ini = { casa: b.dataset.casa, x: e.clientX, y: e.clientY, id: e.pointerId };
+    window.addEventListener('pointermove', mover, { passive: false });
+    window.addEventListener('pointerup', soltar);
+    window.addEventListener('pointercancel', cancelar);
+  });
 }
 
 // ---------------- Setas e marcações com o botão direito (como no Chess.com e no Lichess) ----------------

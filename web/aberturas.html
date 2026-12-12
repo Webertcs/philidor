@@ -15,59 +15,313 @@
 <body>
 <main>
   <div id="menu"></div>
-  <header>
-    <div>
-      <h1>Aberturas</h1>
-      <div class="sub">Onde você ganha e onde perde pontos</div>
+
+  <!-- Lista -->
+  <section id="vLista">
+    <header style="margin-bottom:12px">
+      <div>
+        <h1>Aberturas</h1>
+        <div class="sub" id="resumoLista">O seu repertório, linha por linha.</div>
+      </div>
+    </header>
+    <div class="card destaque-rep" id="cardRep">
+      <div>
+        <div class="nome" style="font-weight:700;font-size:16px">Treinar repertório</div>
+        <div class="sub" id="repTexto">Uma linha por vez, na ordem certa: primeiro as novas, depois as que você ainda erra, depois as mais antigas.</div>
+      </div>
+      <button class="acao principal" id="btnRep" style="flex:none;padding:0 22px">Começar</button>
     </div>
-  </header>
-  <div id="periodo"></div>
-  <div class="abas" id="lados">
-    <a href="#" data-lado="brancas" class="ativa">De brancas</a>
-    <a href="#" data-lado="pretas">De pretas</a>
-  </div>
-  <div id="conteudo" class="coluna painel"><div class="card">Carregando...</div></div>
-  <div style="display:flex;gap:14px;font-size:12px;color:var(--suave);flex-wrap:wrap">
-    <span><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:var(--verde)"></span> vai bem (55%+)</span>
-    <span><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:var(--dourado)"></span> na média</span>
-    <span><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:var(--vermelho)"></span> perde pontos (menos de 45%)</span>
-  </div>
+    <div class="abas" id="filtros" style="margin:12px 0">
+      <a href="#" data-f="todas" class="ativa">Todas</a>
+      <a href="#" data-f="brancas">De brancas</a>
+      <a href="#" data-f="pretas">De pretas</a>
+    </div>
+    <div class="lista" id="lista"><div class="card">Carregando...</div></div>
+    <p class="sub" style="margin-top:14px"><a href="/numeros" style="color:var(--dourado)">Ver os seus números em cada abertura →</a></p>
+  </section>
+
+  <!-- Detalhe -->
+  <section id="vDetalhe" class="coluna" hidden>
+    <header>
+      <div style="display:flex;align-items:center;gap:10px">
+        <button class="icone" id="btnVoltar" aria-label="Voltar para a lista">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>
+        </button>
+        <div>
+          <h1 id="dNome" style="font-size:22px"></h1>
+          <div class="sub" id="dAbertura"></div>
+        </div>
+      </div>
+      <button class="icone" id="btnConfig" aria-label="Configurações">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>
+      </button>
+    </header>
+    <div class="jogo">
+      <div class="area-ctx">
+        <div class="card" id="dTexto"></div>
+      </div>
+      <div class="area-tab">
+        <div id="tabuleiro" class="tabuleiro" role="grid" aria-label="Tabuleiro"></div>
+      </div>
+      <div class="area-ctrl">
+        <div id="msg" aria-live="polite"></div>
+        <div class="card nota" id="nota" hidden></div>
+        <div class="card"><div class="lances" id="dLances"></div></div>
+        <div class="botoes">
+          <button class="acao" id="btnAssistir">Assistir</button>
+          <button class="acao principal" id="btnPraticar">Praticar</button>
+          <button class="acao" id="btnMostrar" hidden>Mostrar lance</button>
+          <button class="acao principal" id="btnProxima" hidden>Próxima linha</button>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <script src="/comum.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-let dados = null, lado = 'brancas';
+let TODAS = null, LISTA = [], filtro = 'todas', NUMEROS = {};
+let A = null, emRepertorio = false;
+let pos = [], i = 0, modo = null, erros = 0, selecionada = null, marcas = {}, token = 0;
 
-function render() {
-  if (!dados) return;
-  const lista = dados.aberturas.filter(a => a.cor === lado);
-  if (!lista.length) { $('conteudo').innerHTML = '<div class="card">Nenhuma partida nesse período.</div>'; return; }
-  const total = lista.reduce((s, a) => s + +a.n, 0);
-  $('conteudo').innerHTML = lista.map(a => {
-    const cor = corDe(+a.vit, 55, 45);
-    const poucas = +a.n < 3 ? ' <span class="rot">(poucas partidas)</span>' : '';
-    return `<div class="card">
-      <div class="linha"><b>${nomeAbertura(a.familia)}</b><span style="font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;color:${cor}">${a.vit}%</span></div>
-      <div class="trilho"><div style="width:${a.vit}%;background:${cor}"></div></div>
-      <div class="rot">${a.n} partidas (${Math.round(100 * a.n / total)}% das suas de ${lado}) · precisão ${a.prec}% · ${a.graves} erros graves por partida${poucas}</div>
-    </div>`;
+// ---------------- Lista ----------------
+async function carregarDados() {
+  if (!TODAS) TODAS = await fetch('/dados_aberturas.json').then(r => r.json());
+  let prog = [];
+  try { prog = await api('/api/armadilhas/progresso'); } catch (e) {}
+  const porId = Object.fromEntries((Array.isArray(prog) ? prog : []).map(p => [p.id, p]));
+  LISTA = TODAS.map((a, k) => {
+    const p = porId[a.id] || {};
+    return { ...a, ordem: k, tentativas: +p.tentativas || 0, sem_erro: +p.sem_erro || 0, ultima: p.ultima || null };
+  });
+}
+
+async function carregarLista() {
+  try { await carregarDados(); }
+  catch (e) { $('lista').innerHTML = '<div class="card">Não consegui carregar as aberturas.</div>'; return; }
+  const dominadas = LISTA.filter(a => a.sem_erro > 0).length;
+  $('resumoLista').textContent = `${LISTA.length} linhas · ${dominadas} dominadas`;
+  const prox = proximaDoRepertorio();
+  $('repTexto').innerHTML = prox ? `Próxima: <b>${prox.nome}</b>` : 'Tudo em dia!';
+  mostrarLista();
+  try {   // números das suas partidas em cada abertura (todas as partidas)
+    periodo = 3650;
+    const painel = await carregarPainel();
+    NUMEROS = {};
+    for (const a of painel.aberturas || []) NUMEROS[a.cor + '|' + a.familia] = a;
+    mostrarLista();
+  } catch (e) {}
+}
+
+// Ordem do repertório: nunca treinadas, depois as que ainda não saíram sem erro, depois as mais antigas
+function proximaDoRepertorio(excluir) {
+  const cands = LISTA.filter(a => a.id !== excluir);
+  const peso = (a) => a.tentativas === 0 ? 0 : a.sem_erro === 0 ? 1 : 2;
+  cands.sort((x, y) => peso(x) - peso(y)
+    || (peso(x) === 0 ? x.ordem - y.ordem : (x.ultima || '').localeCompare(y.ultima || '')));
+  return cands[0] || null;
+}
+
+function mostrarLista() {
+  const itens = LISTA.filter(a => filtro === 'todas' || a.lado === filtro);
+  $('lista').innerHTML = '';
+  let grupo = null;
+  for (const a of itens) {
+    if (a.grupo !== grupo) {
+      grupo = a.grupo;
+      const h = document.createElement('div');
+      h.className = 'grupo-titulo';
+      const n = NUMEROS[(a.lado === 'brancas' ? 'brancas' : 'pretas') + '|' + a.familia];
+      const num = n ? `<span style="color:${corDe(+n.vit, 55, 45)}">${n.n} partidas · ${n.vit}% de vitórias</span>` : '<span></span>';
+      h.innerHTML = `<span>${grupo} <span class="sub">· de ${a.lado}</span></span>${num}`;
+      $('lista').appendChild(h);
+    }
+    const b = document.createElement('button');
+    b.className = 'card item';
+    const status = a.sem_erro > 0 ? '<span class="tag ok">dominada</span>'
+                 : a.tentativas > 0 ? `<span class="tag">${a.tentativas}x praticada</span>` : '<span class="tag">nova</span>';
+    b.innerHTML = `<div>
+        <div class="nome">${a.nome}</div>
+        <div class="sub">${a.resumo}</div>
+        <div class="tags" style="margin:6px 0 0"><span class="tag">${Math.ceil(a.passos.length / 2)} lances</span>${status}</div>
+      </div>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex:none;color:var(--suave)"><path d="M9 5l7 7-7 7"></path></svg>`;
+    b.onclick = () => { emRepertorio = false; location.hash = a.id; };
+    $('lista').appendChild(b);
+  }
+}
+
+$('filtros').querySelectorAll('a').forEach(a => a.onclick = (e) => {
+  e.preventDefault(); filtro = a.dataset.f;
+  $('filtros').querySelectorAll('a').forEach(x => x.classList.toggle('ativa', x === a));
+  mostrarLista();
+});
+
+$('btnRep').onclick = async () => {
+  try { await carregarDados(); } catch (e) { return; }
+  const prox = proximaDoRepertorio();
+  if (!prox) return;
+  emRepertorio = true;
+  location.hash = prox.id;
+};
+
+// ---------------- Detalhe ----------------
+async function abrir(id) {
+  token++;
+  try { if (!TODAS) await carregarDados(); } catch (e) {}
+  A = (LISTA.length ? LISTA : (TODAS || [])).find(a => a.id === id) || null;
+  if (!A) { location.hash = ''; return; }
+  $('vLista').hidden = true; $('vDetalhe').hidden = false;
+  $('dNome').textContent = A.nome;
+  $('dAbertura').textContent = `${A.grupo} · você joga de ${A.lado}`;
+  $('dTexto').innerHTML = A.resumo;
+  reiniciar();
+  if (emRepertorio) { modo = 'praticar'; $('msg').innerHTML = '<b>Treino do repertório:</b> jogue os seus lances da linha.'; listaLances(); avancar(); }
+  else $('msg').innerHTML = 'Escolha <b>Assistir</b> para ver a linha com as ideias, ou <b>Praticar</b> para jogar os seus lances.';
+}
+
+function reiniciar() {
+  token++;
+  ({ pos } = lerFEN(A.fen_inicial));
+  limparSetas($('tabuleiro'));
+  i = 0; erros = 0; selecionada = null; marcas = {}; modo = null;
+  $('btnMostrar').hidden = true; $('btnProxima').hidden = true; $('nota').hidden = true;
+  desenhar(); listaLances();
+}
+
+const meuTurno = () => modo === 'praticar' && i < A.passos.length && (i % 2 === 0) === (A.lado === 'brancas');
+
+function desenhar() {
+  const passo = A && A.passos[i];
+  const alvos = meuTurno() && selecionada && passo.legais ? (passo.legais[selecionada] || []) : [];
+  desenharTabuleiro($('tabuleiro'), pos, {
+    pretas: A.lado === 'pretas', marcas, selecionada, alvos, aoClicar: clicar,
+  });
+}
+
+function listaLances() {
+  $('dLances').innerHTML = A.passos.map((p, k) => {
+    const num = k % 2 === 0 ? `<span style="color:var(--suave)">${k / 2 + 1}.</span>` : '';
+    const cls = k < i ? 'feito' : (k === i && modo ? 'atual' : '');
+    const texto = k < i || modo !== 'praticar' ? p.san : '…';
+    const temNota = A.notas && A.notas[k] && k < i ? '<sup style="color:var(--dourado)">•</sup>' : '';
+    return `${num}<span class="${cls}">${texto}${temNota}</span>`;
   }).join('');
 }
 
-async function carregar() {
-  try { dados = await carregarPainel(); render(); }
-  catch (e) { $('conteudo').innerHTML = '<div class="card">Não consegui carregar os dados. Confira a internet (ou, no PC, se o servidor está rodando).</div>'; }
+function mostrarNota(k, san) {
+  const t = A.notas && A.notas[k];
+  if (!t) return false;
+  const num = Math.floor(k / 2) + 1 + (k % 2 ? '...' : '.');
+  $('nota').innerHTML = `<div class="rot" style="color:var(--dourado);font-weight:700;margin-bottom:4px">Ideia · ${num}${san}</div>${t}`;
+  $('nota').hidden = false;
+  return true;
 }
 
-$('lados').querySelectorAll('a').forEach(a => a.onclick = (e) => {
-  e.preventDefault(); lado = a.dataset.lado;
-  $('lados').querySelectorAll('a').forEach(x => x.classList.toggle('ativa', x === a));
-  render();
-});
+function jogar(passo) {
+  const captura = aplicarLance(pos, passo.uci);
+  som(passo.xeque ? 'xeque' : captura ? 'capturar' : 'mover');
+  marcas = { [passo.uci.slice(0, 2)]: 'ultimo', [passo.uci.slice(2, 4)]: 'ultimo' };
+  const teveNota = mostrarNota(i, passo.san);
+  i++;
+  selecionada = null;
+  desenhar(); listaLances();
+  return teveNota;
+}
+
+function avancar(depoisDeNota = false) {
+  const meu = token;
+  if (i >= A.passos.length) return terminar();
+  if (meuTurno()) {
+    $('btnMostrar').hidden = false;
+    $('msg').innerHTML = erros ? `Sua vez · ${erros} ${erros === 1 ? 'erro' : 'erros'} até agora` : 'Sua vez: jogue o próximo lance da linha.';
+    desenhar(); listaLances();
+    return;
+  }
+  $('btnMostrar').hidden = true;
+  const espera = modo === 'assistir' ? (depoisDeNota ? 2600 : 1100) : 650;
+  setTimeout(() => {
+    if (meu !== token) return;
+    const nota = jogar(A.passos[i]);
+    avancar(nota);
+  }, espera);
+}
+
+function clicar(sq) {
+  if (!meuTurno()) return;
+  const passo = A.passos[i];
+  const [l, c] = coords(sq);
+  const peca = pos[l][c];
+  const minha = peca && ((A.lado === 'brancas') === (peca === peca.toUpperCase()));
+  if (minha) {
+    selecionada = selecionada === sq ? null : sq;
+    if (selecionada) som('selecionar');
+    desenhar(); return;
+  }
+  if (!selecionada) return;
+  const destinos = (passo.legais && passo.legais[selecionada]) || [];
+  const temLegais = passo.legais && Object.keys(passo.legais).length;
+  if (temLegais && !destinos.includes(sq)) { selecionada = null; desenhar(); return; }
+  if (selecionada + sq === passo.uci.slice(0, 4)) {
+    $('msg').innerHTML = '<b class="bom">Isso!</b>';
+    jogar(passo);
+    avancar();
+  } else {
+    erros++;
+    som('errado');
+    marcas = { [sq]: 'errado' };
+    selecionada = null;
+    desenhar();
+    $('msg').innerHTML = '<b class="ruim">Não é o lance da linha.</b> Tente de novo ou toque em "Mostrar lance".';
+  }
+}
+
+async function terminar() {
+  $('btnMostrar').hidden = true;
+  som('vitoria');
+  const praticando = modo === 'praticar';
+  const perfeito = praticando && erros === 0;
+  $('msg').innerHTML = `<b class="bom">${perfeito ? 'Perfeito, sem erros!' : praticando ? `Linha completa, com ${erros} ${erros === 1 ? 'erro' : 'erros'}.` : 'Fim da linha.'}</b>
+    <div style="font-weight:500;margin-top:4px">${A.final_texto}</div>`;
+  if (praticando) {
+    try {
+      await api('/api/armadilhas/progresso', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: A.id, sem_erro: perfeito })
+      });
+    } catch (e) {}
+    try { await carregarDados(); } catch (e) {}
+  }
+  if (emRepertorio) $('btnProxima').hidden = false;
+  modo = null;
+}
+
+$('btnAssistir').onclick = () => { reiniciar(); modo = 'assistir'; $('msg').textContent = 'Assistindo... as ideias aparecem embaixo.'; listaLances(); avancar(); };
+$('btnPraticar').onclick = () => { reiniciar(); modo = 'praticar'; $('msg').textContent = ''; listaLances(); avancar(); };
+$('btnMostrar').onclick = () => {
+  if (!meuTurno()) return;
+  erros++;
+  jogar(A.passos[i]);
+  avancar();
+};
+$('btnProxima').onclick = () => {
+  const prox = proximaDoRepertorio(A.id);
+  if (prox) { emRepertorio = true; location.hash = prox.id; }
+};
+$('btnVoltar').onclick = () => { emRepertorio = false; location.hash = ''; };
+
+function rota() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (id) abrir(id);
+  else { token++; emRepertorio = false; $('vDetalhe').hidden = true; $('vLista').hidden = false; carregarLista(); }
+}
+window.addEventListener('hashchange', rota);
+
 $('menu').appendChild(montarMenu('Aberturas'));
-montarPeriodo($('periodo'), carregar);
-carregar();
+$('btnConfig').onclick = criarConfig(() => A && desenhar());
+aplicarTema();
+rota();
 </script>
 </body>
 </html>

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Philidor · Números das aberturas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="/estilo.css">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icone-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0F1013">
+</head>
+<body>
+<main>
+  <div id="menu"></div>
+  <header>
+    <div>
+      <h1>Números das aberturas</h1>
+      <div class="sub">Onde você ganha e onde perde pontos · <a href="/aberturas" style="color:var(--dourado)">treinar as linhas →</a></div>
+    </div>
+  </header>
+  <div id="periodo"></div>
+  <div class="abas" id="lados">
+    <a href="#" data-lado="brancas" class="ativa">De brancas</a>
+    <a href="#" data-lado="pretas">De pretas</a>
+  </div>
+  <div id="conteudo" class="coluna painel"><div class="card">Carregando...</div></div>
+  <div style="display:flex;gap:14px;font-size:12px;color:var(--suave);flex-wrap:wrap">
+    <span><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:var(--verde)"></span> vai bem (55%+)</span>
+    <span><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:var(--dourado)"></span> na média</span>
+    <span><span style="display:inline-block;width:10px;height:10px;border-radius:5px;background:var(--vermelho)"></span> perde pontos (menos de 45%)</span>
+  </div>
+</main>
+
+<script src="/comum.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let dados = null, lado = 'brancas';
+
+function render() {
+  if (!dados) return;
+  const lista = dados.aberturas.filter(a => a.cor === lado);
+  if (!lista.length) { $('conteudo').innerHTML = '<div class="card">Nenhuma partida nesse período.</div>'; return; }
+  const total = lista.reduce((s, a) => s + +a.n, 0);
+  $('conteudo').innerHTML = lista.map(a => {
+    const cor = corDe(+a.vit, 55, 45);
+    const poucas = +a.n < 3 ? ' <span class="rot">(poucas partidas)</span>' : '';
+    return `<div class="card">
+      <div class="linha"><b>${nomeAbertura(a.familia)}</b><span style="font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;color:${cor}">${a.vit}%</span></div>
+      <div class="trilho"><div style="width:${a.vit}%;background:${cor}"></div></div>
+      <div class="rot">${a.n} partidas (${Math.round(100 * a.n / total)}% das suas de ${lado}) · precisão ${a.prec}% · ${a.graves} erros graves por partida${poucas}</div>
+    </div>`;
+  }).join('');
+}
+
+async function carregar() {
+  try { dados = await carregarPainel(); render(); }
+  catch (e) { $('conteudo').innerHTML = '<div class="card">Não consegui carregar os dados. Confira a internet (ou, no PC, se o servidor está rodando).</div>'; }
+}
+
+$('lados').querySelectorAll('a').forEach(a => a.onclick = (e) => {
+  e.preventDefault(); lado = a.dataset.lado;
+  $('lados').querySelectorAll('a').forEach(x => x.classList.toggle('ativa', x === a));
+  render();
+});
+$('menu').appendChild(montarMenu('Aberturas'));
+montarPeriodo($('periodo'), carregar);
+carregar();
+</script>
+</body>
+</html>
