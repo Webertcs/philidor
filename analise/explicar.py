@@ -9,6 +9,7 @@ e gera um texto curto em português, como:
   "Com Cd2 a posição fica equilibrada (+0,3)."
 
 Como rodar (na pasta do projeto):  py analise/explicar.py
+Refazer todas as explicações:       py analise/explicar.py --refazer
 Também roda sozinho na atualização automática (GitHub Actions).
 """
 
@@ -96,33 +97,53 @@ def aval_texto(cp):
     return f"{lado} ({'+' if v > 0 else ''}{v:.1f})".replace(".", ",")
 
 
+def forcar(engine, board, lance, cor):
+    """Linha que começa obrigatoriamente com 'lance' e segue com o melhor do Stockfish."""
+    b = board.copy()
+    b.push(lance)
+    if b.is_game_over():
+        mate = 1 if b.is_checkmate() else None
+        cp = 10000 if mate else 0
+        r = {"san": [], "uci": [], "cp": cp, "mate": mate, "fim": b}
+    else:
+        r = linha(engine, b, cor)
+        if r["mate"] is not None and r["mate"] > 0:
+            r["mate"] += 1          # conta o próprio lance
+    r["san"] = [em_portugues(board.san(lance))] + r["san"]
+    r["uci"] = [lance.uci()] + r["uci"]
+    return r
+
+
+def aval_curta(cp, mate):
+    if mate is not None:
+        return f"mate em {abs(mate)}" if mate > 0 else f"o adversário tem mate em {abs(mate)}"
+    if cp is None:
+        return ""
+    v = cp / 100
+    return f"{'+' if v > 0 else ''}{v:.1f}".replace(".", ",")
+
+
 def explicar(engine, fen, lance_jogado_pt, melhor_pt):
     board = chess.Board(fen)
     eu = board.turn
 
-    # 1) Linha certa (a partir da posição do puzzle)
-    certa = linha(engine, board, eu)
+    # 1) Linha certa: começa SEMPRE pelo lance que o puzzle pede
+    try:
+        melhor = board.parse_san(para_ingles(melhor_pt))
+        certa = forcar(engine, board, melhor, eu)
+    except ValueError:
+        certa = linha(engine, board, eu)
     ganho_certo = saldo(certa["fim"], eu) - saldo(board, eu)
 
-    # 2) Linha do erro (seu lance + resposta do adversário)
-    jogado = None
+    # 2) Linha do erro: seu lance + como o adversário pune
+    errada = None
     try:
         jogado = board.parse_san(para_ingles(lance_jogado_pt))
+        errada = forcar(engine, board, jogado, eu)
+        errada["san"][0] = lance_jogado_pt
     except ValueError:
         pass
-    errada = None
-    if jogado:
-        b2 = board.copy()
-        b2.push(jogado)
-        if b2.is_game_over():
-            errada = {"san": [], "uci": [], "cp": None, "mate": None, "fim": b2}
-        else:
-            errada = linha(engine, b2, eu)
-        perda = saldo(board, eu) - saldo(errada["fim"], eu)
-        errada["san"] = [lance_jogado_pt] + errada["san"]
-        errada["uci"] = [jogado.uci()] + errada["uci"]
-    else:
-        perda = 0
+    perda = saldo(board, eu) - saldo(errada["fim"], eu) if errada else 0
 
     # Texto: o que deu errado
     texto_erro = ""
@@ -132,14 +153,25 @@ def explicar(engine, fen, lance_jogado_pt, melhor_pt):
             n = abs(errada["mate"])
             texto_erro = (f"Depois de {lance_jogado_pt}, o adversário tem mate em {n}"
                           + (f", começando com {resposta}." if resposta else "."))
+        elif errada["mate"] is not None and errada["mate"] > 0:
+            texto_erro = (f"{lance_jogado_pt} ainda dá mate, mas em {errada['mate']} lances"
+                          + (f" (com {melhor_pt} era em {certa['mate']})." if certa["mate"] else "."))
         elif perda >= 1:
             texto_erro = (f"Depois de {lance_jogado_pt}, o adversário responde {resposta} e você perde "
                           f"{descrever_perda(perda)}." if resposta else
                           f"{lance_jogado_pt} entrega {descrever_perda(perda)}.")
         else:
-            av = aval_texto(errada["cp"])
-            texto_erro = (f"Depois de {lance_jogado_pt}" + (f" e {resposta}" if resposta else "")
-                          + (f", {av}." if av else ", sua posição piora."))
+            # Sem perda direta: mostra quanto você deixou na mesa em relação ao lance certo
+            antes = aval_curta(certa["cp"], certa["mate"] if certa["mate"] and certa["mate"] > 0 else None)
+            depois = aval_curta(errada["cp"], None)
+            inicio = f"Depois de {lance_jogado_pt}" + (f" e {resposta}" if resposta else "")
+            if certa["mate"] is not None and certa["mate"] > 0:
+                texto_erro = f"{inicio}, o mate escapa e a avaliação cai para {depois}."
+            elif ganho_certo >= 1:
+                texto_erro = (f"{inicio}, você deixa de ganhar {descrever_perda(ganho_certo)} "
+                              f"(avaliação {antes} → {depois}).")
+            else:
+                texto_erro = f"{inicio}, a avaliação cai de {antes} para {depois}."
 
     # Texto: por que o lance certo funciona
     if certa["mate"] is not None and certa["mate"] > 0:
@@ -163,9 +195,10 @@ def explicar(engine, fen, lance_jogado_pt, melhor_pt):
 def main():
     url = ler_env()
     with psycopg.connect(url) as con, con.cursor() as cur:
-        cur.execute("""SELECT id, fen, lance_jogado, melhor_lance FROM erros
-                       WHERE explicacao IS NULL AND melhor_lance IS NOT NULL
-                       ORDER BY id DESC LIMIT %s""", (LIMITE_POR_EXECUCAO,))
+        refazer = "--refazer" in sys.argv   # refaz todas (depois de melhorar os textos)
+        cur.execute(f"""SELECT id, fen, lance_jogado, melhor_lance FROM erros
+                       WHERE {'TRUE' if refazer else 'explicacao IS NULL'} AND melhor_lance IS NOT NULL
+                       ORDER BY id DESC LIMIT %s""", (100000 if refazer else LIMITE_POR_EXECUCAO,))
         faltam = cur.fetchall()
         print(f"{len(faltam)} puzzles para explicar")
         if not faltam:
