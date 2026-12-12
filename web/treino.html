@@ -40,6 +40,7 @@
     </div>
     <div class="area-ctrl">
       <div id="msg" aria-live="polite"></div>
+      <div class="card" id="explica" hidden></div>
       <div class="botoes">
         <button class="acao" id="btnDica">Dica</button>
         <button class="acao" id="btnSolucao">Ver solução</button>
@@ -106,9 +107,47 @@ function marcasDica() {
   return usouDica && P ? { [P.melhor_uci.slice(0, 2)]: 'dica' } : {};
 }
 
+// ---------------- Explicação: por que o lance certo funciona ----------------
+let tocando = 0;
+function tocarLinha(ucis) {
+  const meu = ++tocando;
+  ({ pos, vez } = lerFEN(P.fen));
+  desenhar();
+  ucis.forEach((u, k) => setTimeout(() => {
+    if (meu !== tocando) return;
+    const captura = aplicarLance(pos, u);
+    som(captura ? 'capturar' : 'mover');
+    desenhar({ [u.slice(0, 2)]: 'ultimo', [u.slice(2, 4)]: 'ultimo' });
+  }, 600 + k * 800));
+}
+
+function mostrarExplicacao() {
+  const e = P && P.explicacao;
+  const box = $('explica');
+  box.hidden = false;
+  if (!e) {
+    box.innerHTML = '<div class="rot">A explicação deste puzzle ainda está sendo preparada. Ela sai na próxima atualização automática.</div>';
+    return;
+  }
+  const linhaTxt = (l) => l && l.length ? `<div class="rot" style="margin-top:4px;font-family:'Space Grotesk',sans-serif">${l.join('  ')}</div>` : '';
+  box.innerHTML = `
+    <div class="titulo" style="margin-bottom:6px">Por que ${P.melhor_lance}?</div>
+    <div style="font-size:14px">${e.texto_certo || ''}</div>${linhaTxt(e.linha_certa)}
+    ${e.texto_erro ? `<div class="titulo" style="margin:12px 0 6px">E o seu lance, ${P.lance_jogado}?</div>
+      <div style="font-size:14px">${e.texto_erro}</div>${linhaTxt(e.linha_erro)}` : ''}
+    <div class="botoes" style="margin-top:12px">
+      ${e.linha_certa_uci && e.linha_certa_uci.length ? '<button class="acao" id="btnLinhaCerta">▶ Ver linha certa</button>' : ''}
+      ${e.linha_erro_uci && e.linha_erro_uci.length ? '<button class="acao" id="btnLinhaErro">▶ Ver o seu erro</button>' : ''}
+    </div>`;
+  const b1 = $('btnLinhaCerta'), b2 = $('btnLinhaErro');
+  if (b1) b1.onclick = () => tocarLinha(e.linha_certa_uci);
+  if (b2) b2.onclick = () => tocarLinha(e.linha_erro_uci);
+}
+
 async function finalizar(acertou) {
   $('btnDica').disabled = true; $('btnSolucao').disabled = true;
   $('btnProximo').hidden = false;
+  mostrarExplicacao();
   try {
     const r = await api('/api/resposta', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -137,6 +176,7 @@ function dataBR(iso) {
 
 async function carregar() {
   $('msg').textContent = ''; selecionada = null;
+  tocando++; $('explica').hidden = true; $('explica').innerHTML = '';
   errouAlguma = false; usouDica = false; resolvido = false;
   $('btnDica').disabled = false; $('btnSolucao').disabled = false; $('btnProximo').hidden = true;
   let dados;

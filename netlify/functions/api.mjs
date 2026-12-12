@@ -44,7 +44,7 @@ async function resumo() {
 async function proximoPuzzle() {
   const [p] = await sql.query(`
     SELECT e.id, e.fen, e.tipo, e.lance_jogado, e.melhor_lance, e.melhor_uci, e.cor,
-           e.fase, e.lance_n, e.perda, e.relogio, e.legais, e.capturas,
+           e.fase, e.lance_n, e.perda, e.relogio, e.legais, e.capturas, e.explicacao,
            p.url, p.data, p.adversario, p.rating_adversario, p.abertura_familia,
            t.tentativas, t.acertos
     FROM treino t

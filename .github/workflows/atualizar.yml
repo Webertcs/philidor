@@ -51,3 +51,6 @@ jobs:
 
       - name: 3. Salvar no banco
         run: python banco/salvar_no_banco.py
+
+      - name: 4. Explicar os puzzles novos
+        run: python analise/explicar.py

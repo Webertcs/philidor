@@ -89,7 +89,10 @@ Abre sozinho em http://localhost:8000. Abas: **Início** (resumo e evolução), 
 py coleta/baixar_partidas.py
 py analise/analisar.py
 py banco/salvar_no_banco.py
+py analise/explicar.py
 ```
+
+`explicar.py` gera, para cada puzzle, o motivo do erro e a linha certa (o que aparece depois de resolver).
 
 ## Estrutura
 
