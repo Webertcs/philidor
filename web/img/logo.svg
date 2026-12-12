@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" ><defs>
+<linearGradient id="ouro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6DA8A"/><stop offset="0.55" stop-color="#E2B04A"/><stop offset="1" stop-color="#A9781F"/></linearGradient>
+<linearGradient id="fundo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1C1F26"/><stop offset="1" stop-color="#101216"/></linearGradient>
+<radialGradient id="brilho" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#E8B84A" stop-opacity="0.35"/><stop offset="1" stop-color="#E8B84A" stop-opacity="0"/></radialGradient>
+</defs><rect x="8" y="8" width="184" height="184" rx="42" fill="url(#fundo)" stroke="url(#ouro)" stroke-width="6"/><path transform="translate(30 26) scale(1.4)" d="M22 86 H78 V94 H22 Z M28 80 H72 V86 H28 Z M30 80 C30 68 36 62 44 56 L40 52 C34 54 28 54 24 48 L22 44 L40 26 L42 14 L50 20 C68 22 78 38 76 58 L72 80 Z M54 30 A3.5 3.5 0 1 1 53.9 30 Z" fill="url(#ouro)" fill-rule="evenodd" /></svg>

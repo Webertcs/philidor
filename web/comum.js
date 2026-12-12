@@ -82,14 +82,45 @@ async function api(caminho, opcoes = {}) {
   return r.json();
 }
 
-// ---------------- Menu de abas ----------------
+// ---------------- Menu (abas no celular, barra lateral no PC) ----------------
+const ICONES_MENU = {
+  'Início': '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  'Treino': '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  'Armadilhas': '<path d="M12 3l9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/>',
+  'Erros': '<path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18v.01"/>',
+  'Aberturas': '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 8h6"/>',
+};
+const CAVALO_PATH = 'M22 86 H78 V94 H22 Z M28 80 H72 V86 H28 Z M30 80 C30 68 36 62 44 56 L40 52 C34 54 28 54 24 48 L22 44 L40 26 L42 14 L50 20 C68 22 78 38 76 58 L72 80 Z M54 30 A3.5 3.5 0 1 1 53.9 30 Z';
+
 function montarMenu(ativa) {
   const abas = [['/', 'Início'], ['/treino', 'Treino'], ['/armadilhas', 'Armadilhas'], ['/erros', 'Erros'], ['/aberturas', 'Aberturas']];
+  // Barra lateral (aparece só em tela larga)
+  if (!document.querySelector('.lateral')) {
+    const lado = document.createElement('aside');
+    lado.className = 'lateral';
+    lado.innerHTML = `<a href="/" class="logo" aria-label="Philidor"><svg width="32" height="32" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="ouroMenu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F6DA8A"/><stop offset="1" stop-color="#A9781F"/></linearGradient></defs><path d="${CAVALO_PATH}" fill="url(#ouroMenu)" fill-rule="evenodd"/></svg></a>` +
+      abas.map(([href, nome]) => `<a href="${href}" class="${nome === ativa ? 'ativa' : ''}"${nome === ativa ? ' aria-current="page"' : ''}>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONES_MENU[nome]}</svg>${nome}</a>`).join('');
+    document.body.prepend(lado);
+    document.body.classList.add('com-lateral');
+  }
+  // Abas (celular)
   const nav = document.createElement('nav');
   nav.className = 'abas';
   nav.innerHTML = abas.map(([href, nome]) =>
     `<a href="${href}" class="${nome === ativa ? 'ativa' : ''}">${nome}</a>`).join('');
   return nav;
+}
+
+// Dias seguidos batendo a meta de puzzles (hoje ainda pode ser feito sem quebrar a sequência)
+function calcularSequencia(treinoDias, meta) {
+  const feitos = Object.fromEntries((treinoDias || []).map(d => [d.dia, +d.feitos]));
+  const fmt = (d) => d.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  let dia = new Date(), seq = 0;
+  if ((feitos[fmt(dia)] || 0) < meta) dia = new Date(dia.getTime() - 864e5);
+  while ((feitos[fmt(dia)] || 0) >= meta) { seq++; dia = new Date(dia.getTime() - 864e5); }
+  const hoje = feitos[fmt(new Date())] || 0;
+  return { seq, hoje, bateuHoje: hoje >= meta };
 }
 
 // ---------------- Som (gerado no navegador, sem arquivos) ----------------
@@ -219,6 +250,7 @@ function desenharTabuleiro(el, pos, opts = {}) {
 }
 
 // ---------------- Painel: período e nomes ----------------
+const META_DIARIA = 10;
 const PERIODOS = [[7, '7 dias'], [30, '30 dias'], [3650, 'Tudo']];
 let periodo = 7;
 try { periodo = +localStorage.getItem('philidor-periodo') || 7; } catch (e) {}

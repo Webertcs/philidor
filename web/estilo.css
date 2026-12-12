@@ -115,3 +115,53 @@ dialog h2 { margin: 0 0 14px; font-size: 20px; }
 @media (min-width: 1400px) {
   .lista { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* ---------------- Barra lateral (PC) ---------------- */
+.lateral { display: none; }
+@media (min-width: 980px) {
+  body.com-lateral { padding-left: 84px; }
+  .lateral { display: flex; position: fixed; left: 0; top: 0; bottom: 0; width: 84px; z-index: 10; flex-direction: column; align-items: center;
+             gap: 6px; padding-top: 14px; background: #0F1013; border-right: 1px solid #23262D; }
+  .lateral a { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 70px; padding: 10px 0; border-radius: 12px;
+               text-decoration: none; font-size: 11px; font-weight: 600; color: #9AA0A8; }
+  .lateral a:hover { color: var(--texto); background: #1A1C21; }
+  .lateral a.ativa { color: var(--texto); background: #23262D; }
+  .lateral a.ativa svg { color: var(--dourado); }
+  .lateral a.logo { padding: 6px 0 14px; background: none; }
+  #menu .abas { display: none; }
+}
+
+/* ---------------- Cabeçalho do Início ---------------- */
+.hero { position: relative; overflow: hidden; border-radius: 18px; border: 1px solid #23262D;
+        background: radial-gradient(ellipse at 25% 75%, #1E2128 0%, #101114 70%); padding: 26px 22px; }
+.hero-img { position: absolute; right: -40px; bottom: 0; height: 100%; width: auto; opacity: .22; pointer-events: none;
+            -webkit-mask-image: linear-gradient(to left, transparent 0%, #000 30%); mask-image: linear-gradient(to left, transparent 0%, #000 30%); }
+.hero-texto { position: relative; display: flex; flex-direction: column; gap: 12px; max-width: 360px; }
+.hero .kicker { font-size: 12px; font-weight: 700; letter-spacing: 2px; color: var(--dourado); }
+.hero h1 { font-size: 46px; line-height: 1; letter-spacing: 1px; }
+.hero .frase { font-size: 16px; line-height: 1.45; color: #C9CDD4; }
+.hero .cta { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 12px; background: #E2B04A;
+             color: #1A1406; font-weight: 700; font-size: 16px; text-decoration: none; box-shadow: 0 0 24px rgba(232, 184, 74, .25); }
+.hero .cta:hover { background: #ECBE5C; color: #1A1406; }
+.hero .sec { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 46px; border-radius: 12px; background: #1E2128;
+             border: 1px solid #343842; color: var(--texto); font-weight: 600; font-size: 14px; text-decoration: none; }
+.hero .sec:hover { border-color: #4A505C; color: var(--texto); }
+.hero-puzzle { display: none; }
+.mini .casa { font-size: 30px; cursor: pointer; }
+.mini .coord { display: none; }
+.cards4 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.cards4 a.card { text-decoration: none; color: var(--texto); }
+.cards4 a.card:hover { border-color: #3A4050; }
+@media (min-width: 980px) {
+  .hero { min-height: 430px; display: flex; align-items: center; gap: 36px; padding: 32px 36px; }
+  .hero-img { left: 0; right: auto; height: 100%; opacity: .95;
+              -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 12%, #000 66%, transparent 100%);
+              mask-image: linear-gradient(to right, transparent 0%, #000 12%, #000 66%, transparent 100%); }
+  .hero-texto { margin-left: max(300px, 30%); width: 340px; flex: none; }
+  .hero h1 { font-size: 58px; }
+  .cards4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 1240px) {
+  .hero-puzzle { display: flex; flex-direction: column; gap: 10px; margin-left: auto; width: 300px; flex: none; position: relative; }
+  .hero-puzzle .tabuleiro { box-shadow: 0 0 40px rgba(232, 184, 74, .22); }
+}

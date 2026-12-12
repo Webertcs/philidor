@@ -44,7 +44,21 @@ ARQUIVOS = {  # endereço -> (arquivo, tipo)
     "/comum.js": ("comum.js", "text/javascript"),
     "/estilo.css": ("estilo.css", "text/css"),
     "/dados_armadilhas.json": ("dados_armadilhas.json", "application/json"),
+    "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
 }
+TIPOS = {".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg",
+         ".webp": "image/webp", ".ico": "image/x-icon"}
+
+
+def arquivo_estatico(caminho):
+    """Imagens da pasta web/img (sem deixar sair da pasta)."""
+    if not caminho.startswith("/img/") or ".." in caminho or "\\" in caminho:
+        return None
+    alvo = (WEB / caminho.lstrip("/")).resolve()
+    if WEB.resolve() not in alvo.parents or not alvo.is_file():
+        return None
+    tipo = TIPOS.get(alvo.suffix.lower())
+    return (alvo, tipo) if tipo else None
 PORTA = 8000
 HOJE = "(now() AT TIME ZONE 'America/Sao_Paulo')::date"
 
@@ -210,6 +224,11 @@ CONSULTAS_PAINEL = {
     "treino": (True, """
         SELECT count(*) AS tentativas, count(*) FILTER (WHERE acertou) AS acertos,
                count(DISTINCT erro_id) AS puzzles FROM tentativas"""),
+    "treino_dias": (False, """
+        SELECT to_char((quando AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS dia,
+               count(*) AS feitos, count(*) FILTER (WHERE acertou) AS acertos
+        FROM tentativas WHERE quando >= now() - interval '120 days'
+        GROUP BY 1 ORDER BY 1 DESC"""),
 }
 
 
@@ -257,9 +276,18 @@ class Handler(BaseHTTPRequestHandler):
                 nome, tipo = ARQUIVOS[caminho]
                 corpo = (WEB / nome).read_bytes()
                 self.send_response(200)
-                self.send_header("Content-Type", f"{tipo}; charset=utf-8")
+                self.send_header("Content-Type", f"{tipo}; charset=utf-8" if tipo.startswith(("text", "application")) else tipo)
                 self.send_header("Content-Length", str(len(corpo)))
                 self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                self.wfile.write(corpo)
+            elif arquivo_estatico(caminho):
+                alvo, tipo = arquivo_estatico(caminho)
+                corpo = alvo.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", tipo)
+                self.send_header("Content-Length", str(len(corpo)))
+                self.send_header("Cache-Control", "max-age=3600")
                 self.end_headers()
                 self.wfile.write(corpo)
             elif caminho == "/api/proximo":

@@ -22,7 +22,8 @@ const PAINEL = {
   horario: { um: false, usaDias: true, sql: "SELECT faixa, ordem, count(*) AS n, round(100 * avg((resultado = 'vitoria')::int)) AS vit, round(avg(precisao), 1) AS prec FROM (SELECT CASE WHEN h < 6 THEN 'Madrugada' WHEN h < 12 THEN 'Manhã' WHEN h < 18 THEN 'Tarde' ELSE 'Noite' END AS faixa, CASE WHEN h < 6 THEN 1 WHEN h < 12 THEN 2 WHEN h < 18 THEN 3 ELSE 4 END AS ordem, resultado, precisao FROM (SELECT extract(hour FROM p.data AT TIME ZONE 'America/Sao_Paulo') AS h, resultado, precisao FROM partidas p WHERE p.data >= now() - make_interval(days => $1)) x) y GROUP BY faixa, ordem ORDER BY ordem" },
   piores: { um: false, usaDias: true, sql: "SELECT e.lance_jogado, e.melhor_lance, e.fase, e.perda, e.lance_n, e.relogio, p.url, p.data, p.cor, p.adversario, p.abertura_familia FROM erros e JOIN partidas p ON p.url = e.partida_url WHERE p.data >= now() - make_interval(days => $1) ORDER BY e.perda DESC LIMIT 5" },
   aberturas: { um: false, usaDias: true, sql: "SELECT abertura_familia AS familia, cor, count(*) AS n, round(100 * avg((resultado = 'vitoria')::int)) AS vit, round(avg(precisao), 1) AS prec, round(avg(erros_graves), 1) AS graves FROM partidas p WHERE p.data >= now() - make_interval(days => $1) GROUP BY 1, 2 ORDER BY 3 DESC" },
-  treino: { um: true, usaDias: false, sql: "SELECT count(*) AS tentativas, count(*) FILTER (WHERE acertou) AS acertos, count(DISTINCT erro_id) AS puzzles FROM tentativas" }
+  treino: { um: true, usaDias: false, sql: "SELECT count(*) AS tentativas, count(*) FILTER (WHERE acertou) AS acertos, count(DISTINCT erro_id) AS puzzles FROM tentativas" },
+  treino_dias: { um: false, usaDias: false, sql: "SELECT to_char((quando AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS dia, count(*) AS feitos, count(*) FILTER (WHERE acertou) AS acertos FROM tentativas WHERE quando >= now() - interval '120 days' GROUP BY 1 ORDER BY 1 DESC" }
 };
 
 async function resumo() {

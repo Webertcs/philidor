@@ -7,16 +7,34 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
 <link rel="stylesheet" href="/estilo.css">
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/img/icone-180.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0F1013">
 </head>
 <body>
 <main>
   <div id="menu"></div>
-  <header>
-    <div>
-      <div class="sub" id="saudacao">Olá!</div>
-      <h1>Philidor</h1>
+  <section class="hero">
+    <img class="hero-img" src="/img/cavalo-metal.jpg" alt="">
+    <div class="hero-texto">
+      <div class="kicker" id="saudacao">SEU TREINADOR DE XADREZ</div>
+      <h1>PHILIDOR</h1>
+      <div class="frase">Transforme seus erros em treino. Estude, pratique e suba de rating.</div>
+      <a href="/treino" class="cta">TREINAR AGORA
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 3 21 12 6 21"></polygon></svg></a>
+      <div style="display:flex;gap:10px">
+        <a href="/armadilhas" class="sec">ARMADILHAS</a>
+        <a href="/erros" class="sec">MEUS ERROS</a>
+      </div>
     </div>
-  </header>
+    <div class="hero-puzzle">
+      <div class="kicker" id="puzzleTitulo">SEU PRÓXIMO PUZZLE</div>
+      <div id="miniTab" class="tabuleiro mini" role="img" aria-label="Próximo puzzle"></div>
+      <div class="sub" id="puzzleLegenda"></div>
+    </div>
+  </section>
+  <div class="cards4" id="cards4"></div>
   <div id="periodo"></div>
   <div id="conteudo" class="coluna painel"><div class="card">Carregando...</div></div>
 </main>
@@ -98,19 +116,55 @@ function render(d) {
       </div>
     </div>
 
-    <div class="card">
-      <div class="linha"><span class="titulo" style="margin:0">Treino</span><span class="rot">${t.puzzles} puzzles resolvidos · ${acertoTreino}% de acerto</span></div>
-    </div>
-    <a href="/treino" class="acao principal" style="display:flex;align-items:center;justify-content:center;min-height:56px;border-radius:14px;background:var(--verde);color:#0E1A13;font-weight:700;font-size:17px;text-decoration:none">Treinar agora</a>`;
+`;
+}
+
+// ---------------- Cabeçalho: próximo puzzle e cards ----------------
+const card4 = (titulo, grande, sub, cor = 'var(--texto)', href = null) =>
+  `<${href ? `a href="${href}"` : 'div'} class="card"><div class="rot" style="font-weight:600">${titulo}</div>
+   <div class="num p" style="color:${cor};margin-top:4px">${grande}</div><div class="rot" style="margin-top:2px">${sub}</div></${href ? 'a' : 'div'}>`;
+
+async function carregarTopo(painel) {
+  let prox = null, armadilhas = [];
+  try { prox = await api('/api/proximo'); } catch (e) {}
+  try { armadilhas = await fetch('/dados_armadilhas.json').then(r => r.json()); } catch (e) {}
+
+  // Próximo puzzle (só aparece em tela bem larga)
+  const P = prox && prox.puzzle;
+  if (P) {
+    const { pos } = lerFEN(P.fen);
+    desenharTabuleiro($('miniTab'), pos, { pretas: P.cor === 'pretas', aoClicar: () => { location.href = '/treino'; } });
+    $('puzzleTitulo').textContent = `SEU PRÓXIMO PUZZLE · ${P.cor === 'pretas' ? 'PRETAS' : 'BRANCAS'} JOGAM`;
+    $('puzzleLegenda').textContent = `Da sua partida de ${dataCurta(P.data)} · ${P.tipo} no ${P.fase}`;
+  } else {
+    document.querySelector('.hero-puzzle').style.display = 'none';
+  }
+
+  // Sequência e meta
+  const s = calcularSequencia(painel && painel.treino_dias, META_DIARIA);
+  const subSeq = s.bateuHoje ? 'Meta de hoje batida!' : `Bata a meta hoje para chegar a ${s.seq + 1}`;
+
+  // Armadilha do dia (muda todo dia)
+  const lista = armadilhas.filter(a => a.tipo !== 'linha');
+  const diaDoAno = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
+  const arm = lista.length ? lista[diaDoAno % lista.length] : null;
+
+  const t = (painel && painel.treino) || { tentativas: 0, acertos: 0, puzzles: 0 };
+  const acerto = +t.tentativas ? Math.round(100 * t.acertos / t.tentativas) : 0;
+  $('cards4').innerHTML =
+    card4('Sequência de treino', `${s.seq} ${s.seq === 1 ? 'dia' : 'dias'}`, subSeq, 'var(--dourado)', '/treino') +
+    card4('Meta de hoje', `${Math.min(s.hoje, 99)} / ${META_DIARIA}`, 'puzzles resolvidos', s.bateuHoje ? 'var(--verde)' : 'var(--texto)', '/treino') +
+    card4('Treino total', `${t.puzzles} puzzles`, `${acerto}% de acerto`, 'var(--texto)', '/treino') +
+    (arm ? card4('Armadilha do dia', arm.nome, `${arm.abertura} · de ${arm.lado}`, 'var(--texto)', '/armadilhas#' + arm.id) : '');
 }
 
 async function carregar() {
-  try { render(await carregarPainel()); }
+  try { const d = await carregarPainel(); render(d); carregarTopo(d); }
   catch (e) { $('conteudo').innerHTML = '<div class="card">Não consegui carregar os dados. Confira a internet (ou, no PC, se o servidor está rodando).</div>'; }
 }
 
 const h = new Date().getHours();
-$('saudacao').textContent = (h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ', Beto';
+$('saudacao').textContent = ((h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite') + ', Beto').toUpperCase();
 $('menu').appendChild(montarMenu('Início'));
 montarPeriodo($('periodo'), carregar);
 carregar();
