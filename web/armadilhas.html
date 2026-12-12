@@ -140,6 +140,7 @@ async function abrir(id) {
 function reiniciar() {
   token++;
   ({ pos } = lerFEN(A.fen_inicial));
+  limparSetas($('tabuleiro'));
   i = 0; erros = 0; selecionada = null; marcas = {}; modo = null;
   $('btnMostrar').hidden = true;
   desenhar(); listaLances();

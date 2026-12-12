@@ -235,6 +235,7 @@ function desenharTabuleiro(el, pos, opts = {}) {
       if (marcas[sq]) b.classList.add(marcas[sq]);
       if (opts.selecionada === sq) b.classList.add('sel');
       b.setAttribute('aria-label', sq + (peca ? ' ' + peca : ''));
+      b.dataset.casa = sq;
       if (peca) _desenharPeca(b, peca);
       if (alvos.includes(sq)) {
         const m = document.createElement('span');
@@ -247,6 +248,92 @@ function desenharTabuleiro(el, pos, opts = {}) {
       el.appendChild(b);
     }
   }
+  el._pretas = !!opts.pretas;
+  _prepararSetas(el);
+  _desenharSetas(el);
+}
+
+// ---------------- Setas e marcações com o botão direito (como no Chess.com e no Lichess) ----------------
+// Botão direito arrastando: seta. Botão direito sem arrastar: círculo na casa. Botão esquerdo: limpa tudo.
+// Segurando Shift: verde · Ctrl: vermelho · Alt: azul · sem tecla: laranja.
+// Seta de cavalo sai em "L", como o movimento dele.
+const CORES_SETA = { padrao: '#F0A030', shift: '#5BC489', ctrl: '#F07A6A', alt: '#5B9BF0' };
+
+function limparSetas(el) { if (el) { el._setas = []; _desenharSetas(el); } }
+
+function _corDoEvento(e) {
+  return e.shiftKey ? CORES_SETA.shift : e.ctrlKey ? CORES_SETA.ctrl : e.altKey ? CORES_SETA.alt : CORES_SETA.padrao;
+}
+
+function _prepararSetas(el) {
+  if (el._setasPreparado) return;
+  el._setasPreparado = true;
+  el._setas = el._setas || [];
+  el.style.position = el.style.position || 'relative';
+  const casaDe = (e) => { const b = e.target.closest && e.target.closest('[data-casa]'); return b ? b.dataset.casa : null; };
+  el.addEventListener('contextmenu', (e) => e.preventDefault());
+  el.addEventListener('mousedown', (e) => {
+    if (e.button === 2) { el._inicioSeta = casaDe(e); e.preventDefault(); }
+    else if (e.button === 0 && el._setas.length) { el._setas = []; _desenharSetas(el); }
+  });
+  el.addEventListener('mouseup', (e) => {
+    if (e.button !== 2 || !el._inicioSeta) return;
+    const de = el._inicioSeta, para = casaDe(e) || de, cor = _corDoEvento(e);
+    el._inicioSeta = null;
+    const igual = el._setas.findIndex(s => s.de === de && s.para === para);
+    if (igual >= 0) {
+      const mesmaCor = el._setas[igual].cor === cor;
+      el._setas.splice(igual, 1);
+      if (!mesmaCor) el._setas.push({ de, para, cor });
+    } else {
+      el._setas.push({ de, para, cor });
+    }
+    _desenharSetas(el);
+  });
+}
+
+function _desenharSetas(el) {
+  let svg = el.querySelector(':scope > svg.setas');
+  if (!svg) {
+    svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'setas');
+    svg.setAttribute('viewBox', '0 0 8 8');
+    svg.setAttribute('aria-hidden', 'true');
+  }
+  el.appendChild(svg);  // sempre por cima das casas
+  const centro = (sq) => {
+    let c = FILES.indexOf(sq[0]), l = 8 - +sq[1];
+    if (el._pretas) { c = 7 - c; l = 7 - l; }
+    return [c + 0.5, l + 0.5];
+  };
+  const cores = [...new Set((el._setas || []).map(s => s.cor))];
+  let html = '<defs>' + cores.map((cor, k) =>
+    `<marker id="ponta${k}" viewBox="0 0 10 10" refX="4" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="${cor}"/></marker>`).join('') + '</defs>';
+  for (const s of (el._setas || [])) {
+    const [x1, y1] = centro(s.de), [x2, y2] = centro(s.para);
+    const k = cores.indexOf(s.cor);
+    if (s.de === s.para) {
+      html += `<circle cx="${x1}" cy="${y1}" r="0.44" fill="none" stroke="${s.cor}" stroke-width="0.08" opacity="0.85"/>`;
+      continue;
+    }
+    const dx = x2 - x1, dy = y2 - y1;
+    const cavalo = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
+    const encurta = (ax, ay, bx, by) => {  // termina um pouco antes do centro da casa, para a ponta caber
+      const d = Math.hypot(bx - ax, by - ay) || 1, r = 0.32;
+      return [bx - (bx - ax) / d * r, by - (by - ay) / d * r];
+    };
+    let d;
+    if (cavalo) {
+      const [cx, cy] = Math.abs(dy) > Math.abs(dx) ? [x1, y2] : [x2, y1];  // anda primeiro no lado maior do "L"
+      const [ex, ey] = encurta(cx, cy, x2, y2);
+      d = `M${x1} ${y1} L${cx} ${cy} L${ex} ${ey}`;
+    } else {
+      const [ex, ey] = encurta(x1, y1, x2, y2);
+      d = `M${x1} ${y1} L${ex} ${ey}`;
+    }
+    html += `<path d="${d}" fill="none" stroke="${s.cor}" stroke-width="0.17" stroke-linejoin="round" stroke-linecap="round" opacity="0.85" marker-end="url(#ponta${k})"/>`;
+  }
+  svg.innerHTML = html;
 }
 
 // ---------------- Painel: período e nomes ----------------

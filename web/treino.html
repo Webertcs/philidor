@@ -157,6 +157,7 @@ async function carregar() {
     return;
   }
   ({ pos, vez } = lerFEN(P.fen));
+  limparSetas($('tabuleiro'));
   const lado = P.cor === 'pretas' ? 'pretas' : 'brancas';
   const perda = Math.round(+P.perda);
   const rel = P.relogio != null ? ` com ${Math.round(+P.relogio)}s no relógio,` : '';
